@@ -1,7 +1,7 @@
 import { omit } from 'lodash'
 import { IDocument, ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
 import { TextSplitter } from '@langchain/textsplitters'
-import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf'
+import { decodePdfData, loadPdf } from '../../../src/pdfLoader'
 import { getFileFromStorage, handleEscapeCharacters, INodeOutputsValue } from '../../../src'
 
 class Pdf_DocumentLoaders implements INode {
@@ -113,6 +113,10 @@ class Pdf_DocumentLoaders implements INode {
 
         let docs: IDocument[] = []
         let files: string[] = []
+        const extract = async (bytes: Uint8Array, sourceRef?: string) => {
+            const pages = await loadPdf(bytes, { usage, legacyBuild, sourceRef, signal: options.signal?.signal ?? options.signal })
+            docs.push(...(textSplitter ? await textSplitter.splitDocuments(pages) : pages))
+        }
 
         //FILE-STORAGE::["CONTRIBUTING.md","LICENSE.md","README.md"]
         if (pdfFileBase64.startsWith('FILE-STORAGE::')) {
@@ -128,8 +132,7 @@ class Pdf_DocumentLoaders implements INode {
             for (const file of files) {
                 if (!file) continue
                 const fileData = await getFileFromStorage(file, orgId, chatflowid)
-                const bf = Buffer.from(fileData)
-                await this.extractDocs(usage, bf, legacyBuild, textSplitter, docs)
+                await extract(fileData, file)
             }
         } else {
             if (pdfFileBase64.startsWith('[') && pdfFileBase64.endsWith(']')) {
@@ -142,8 +145,7 @@ class Pdf_DocumentLoaders implements INode {
                 if (!file) continue
                 const splitDataURI = file.split(',')
                 splitDataURI.pop()
-                const bf = Buffer.from(splitDataURI.pop() || '', 'base64')
-                await this.extractDocs(usage, bf, legacyBuild, textSplitter, docs)
+                await extract(decodePdfData(splitDataURI.pop() || ''))
             }
         }
 
@@ -187,37 +189,6 @@ class Pdf_DocumentLoaders implements INode {
                 finaltext += `${doc.pageContent}\n`
             }
             return handleEscapeCharacters(finaltext, false)
-        }
-    }
-
-    private async extractDocs(usage: string, bf: Buffer, legacyBuild: boolean, textSplitter: TextSplitter, docs: IDocument[]) {
-        if (usage === 'perFile') {
-            const loader = new PDFLoader(new Blob([new Uint8Array(bf)]), {
-                splitPages: false,
-                pdfjs: () =>
-                    // @ts-ignore
-                    legacyBuild ? import('pdfjs-dist/legacy/build/pdf.js') : import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js')
-            })
-            if (textSplitter) {
-                let splittedDocs = await loader.load()
-                splittedDocs = await textSplitter.splitDocuments(splittedDocs)
-                docs.push(...splittedDocs)
-            } else {
-                docs.push(...(await loader.load()))
-            }
-        } else {
-            const loader = new PDFLoader(new Blob([new Uint8Array(bf)]), {
-                pdfjs: () =>
-                    // @ts-ignore
-                    legacyBuild ? import('pdfjs-dist/legacy/build/pdf.js') : import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js')
-            })
-            if (textSplitter) {
-                let splittedDocs = await loader.load()
-                splittedDocs = await textSplitter.splitDocuments(splittedDocs)
-                docs.push(...splittedDocs)
-            } else {
-                docs.push(...(await loader.load()))
-            }
         }
     }
 }

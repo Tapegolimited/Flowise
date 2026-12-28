@@ -18,6 +18,7 @@ import { executeAgentFlow } from '../utils/buildAgentflow'
 import { observeFlow } from '../utils/posthogAi'
 import { checkPredictions, updatePredictionsUsage } from '../utils/quotaUsage'
 import scheduleService from '../services/schedule'
+import { validateCronExpression } from '../services/schedule/utils'
 import { Telemetry } from '../utils/telemetry'
 import { CachePool } from '../CachePool'
 import { UsageCacheManager } from '../UsageCacheManager'
@@ -86,8 +87,8 @@ export async function executeScheduleJob(
         return undefined
     }
     // If the record exists but is disabled, record a SKIPPED trigger log with proper attribution.
-    if (!scheduleRecord.enabled) {
-        logger.warn(`[ScheduleExecutor]: Schedule ${scheduleRecordId} disabled, skipping`)
+    if (!scheduleRecord.enabled || !validateCronExpression(scheduleRecord.cronExpression, scheduleRecord.timezone ?? 'UTC').valid) {
+        logger.warn(`[ScheduleExecutor]: Schedule ${scheduleRecordId} disabled or invalid, skipping`)
         await callbacks?.onRecordNotFoundOrDisabled?.(scheduleRecordId)
         await scheduleService.createTriggerLog({
             appDataSource,

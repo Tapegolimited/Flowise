@@ -1,8 +1,6 @@
-import { ZepMemory, ZepMemoryInput } from '@langchain/community/memory/zep'
+import { ZepMemory, ZepMemoryInput } from './ZepSession'
 import { BaseMessage } from '@langchain/core/messages'
-import { InputValues, MemoryVariables, OutputValues } from '@langchain/classic/memory'
 import { IMessage, INode, INodeData, INodeParams, MemoryMethods, MessageType, ICommonObject } from '../../../src/Interface'
-import { normalizeZepMemoryMessages } from './ZepMemoryMessages'
 import {
     convertBaseMessagetoIMessage,
     getBaseClasses,
@@ -130,7 +128,7 @@ const initializeZep = async (nodeData: INodeData, options: ICommonObject): Promi
         inputKey,
         sessionId,
         orgId,
-        k: k ? parseInt(k, 10) : undefined
+        k: k ? Number(k) : undefined
     }
     if (apiKey) obj.apiKey = apiKey
 
@@ -138,44 +136,15 @@ const initializeZep = async (nodeData: INodeData, options: ICommonObject): Promi
 }
 
 interface ZepMemoryExtendedInput {
-    k?: number
     orgId: string
 }
 
 class ZepMemoryExtended extends ZepMemory implements MemoryMethods {
-    lastN?: number
     orgId = ''
 
     constructor(fields: ZepMemoryInput & ZepMemoryExtendedInput) {
         super(fields)
-        this.lastN = fields.k
         this.orgId = fields.orgId
-    }
-
-    async loadMemoryVariables(values: InputValues, overrideSessionId = ''): Promise<MemoryVariables> {
-        if (overrideSessionId) {
-            this.sessionId = overrideSessionId
-        }
-        const variables = await super.loadMemoryVariables({ ...values, lastN: this.lastN })
-        const messages = variables[this.memoryKey]
-        if (this.returnMessages && Array.isArray(messages)) {
-            return { ...variables, [this.memoryKey]: normalizeZepMemoryMessages(messages) }
-        }
-        return variables
-    }
-
-    async saveContext(inputValues: InputValues, outputValues: OutputValues, overrideSessionId = ''): Promise<void> {
-        if (overrideSessionId) {
-            this.sessionId = overrideSessionId
-        }
-        return super.saveContext(inputValues, outputValues)
-    }
-
-    async clear(overrideSessionId = ''): Promise<void> {
-        if (overrideSessionId) {
-            this.sessionId = overrideSessionId
-        }
-        return super.clear()
     }
 
     async getChatMessages(
@@ -183,8 +152,7 @@ class ZepMemoryExtended extends ZepMemory implements MemoryMethods {
         returnBaseMessages = false,
         prependMessages?: IMessage[]
     ): Promise<IMessage[] | BaseMessage[]> {
-        const id = overrideSessionId ? overrideSessionId : this.sessionId
-        const memoryVariables = await this.loadMemoryVariables({}, id)
+        const memoryVariables = await this.loadMemoryVariables({}, overrideSessionId)
         const baseMessages = memoryVariables[this.memoryKey]
         if (prependMessages?.length) {
             baseMessages.unshift(...(await mapChatMessageToBaseMessage(prependMessages, this.orgId)))
@@ -193,18 +161,16 @@ class ZepMemoryExtended extends ZepMemory implements MemoryMethods {
     }
 
     async addChatMessages(msgArray: { text: string; type: MessageType }[], overrideSessionId = ''): Promise<void> {
-        const id = overrideSessionId ? overrideSessionId : this.sessionId
         const input = msgArray.find((msg) => msg.type === 'userMessage')
         const output = msgArray.find((msg) => msg.type === 'apiMessage')
         const inputValues = { [this.inputKey ?? 'input']: input?.text }
         const outputValues = { output: output?.text }
 
-        await this.saveContext(inputValues, outputValues, id)
+        await this.saveContext(inputValues, outputValues, overrideSessionId)
     }
 
     async clearChatMessages(overrideSessionId = ''): Promise<void> {
-        const id = overrideSessionId ? overrideSessionId : this.sessionId
-        await this.clear(id)
+        await this.clear(overrideSessionId)
     }
 }
 

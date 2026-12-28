@@ -1,6 +1,6 @@
 import { BaseCache } from '@langchain/core/caches'
 import { ChatVertexAIInput, ChatVertexAI as LcChatVertexAI } from '@langchain/google-vertexai'
-import { GoogleGenerativeAIChatInput } from '@langchain/google-genai'
+import type { GoogleThinkingConfig } from '../ChatGoogleGenerativeAI/NativeGemini'
 import { buildGoogleCredentials } from '../../../src/google-utils'
 import {
     ICommonObject,
@@ -237,7 +237,7 @@ class GoogleVertexAI_ChatModels implements INode {
         // unaffected because their names won't match the patterns.
         const samplingSupported = supportsSamplingParams(resolvedModelName)
 
-        const obj: ChatVertexAIInput & Partial<GoogleGenerativeAIChatInput> = {
+        const obj: ChatVertexAIInput & { thinkingConfig?: GoogleThinkingConfig } = {
             modelName: resolvedModelName,
             streaming: streaming ?? true
         }

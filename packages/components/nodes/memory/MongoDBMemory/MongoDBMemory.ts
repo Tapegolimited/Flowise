@@ -114,6 +114,11 @@ interface BufferMemoryExtendedInput {
     }
 }
 
+interface MongoHistory {
+    sessionId: string
+    messages: Array<ReturnType<BaseMessage['toDict']> & { timestamp: Date }>
+}
+
 class BufferMemoryExtended extends FlowiseMemory implements MemoryMethods {
     sessionId = ''
     orgId = ''
@@ -137,70 +142,76 @@ class BufferMemoryExtended extends FlowiseMemory implements MemoryMethods {
         prependMessages?: IMessage[]
     ): Promise<IMessage[] | BaseMessage[]> {
         const client = new MongoClient(this.mongoConnection.mongoDBConnectUrl, { driverInfo: this.mongoConnection.driverInfo })
-        const collection = client.db(this.mongoConnection.databaseName).collection(this.mongoConnection.collectionName)
+        try {
+            const collection = client.db(this.mongoConnection.databaseName).collection<MongoHistory>(this.mongoConnection.collectionName)
 
-        const id = overrideSessionId ? overrideSessionId : this.sessionId
-        const document = await collection.findOne({ sessionId: id })
-        const messages = document?.messages || []
-        const baseMessages = messages.map(mapStoredMessageToChatMessage)
-        if (prependMessages?.length) {
-            baseMessages.unshift(...(await mapChatMessageToBaseMessage(prependMessages, this.orgId)))
+            const id = overrideSessionId ? overrideSessionId : this.sessionId
+            const document = await collection.findOne({ sessionId: id })
+            const messages = document?.messages || []
+            const baseMessages: BaseMessage[] = messages.map(mapStoredMessageToChatMessage)
+            if (prependMessages?.length) {
+                baseMessages.unshift(...(await mapChatMessageToBaseMessage(prependMessages, this.orgId)))
+            }
+            return returnBaseMessages ? baseMessages : convertBaseMessagetoIMessage(baseMessages)
+        } finally {
+            await client.close()
         }
-
-        await client.close()
-        return returnBaseMessages ? baseMessages : convertBaseMessagetoIMessage(baseMessages)
     }
 
     async addChatMessages(msgArray: { text: string; type: MessageType }[], overrideSessionId = ''): Promise<void> {
         const client = new MongoClient(this.mongoConnection.mongoDBConnectUrl, { driverInfo: this.mongoConnection.driverInfo })
-        const collection = client.db(this.mongoConnection.databaseName).collection(this.mongoConnection.collectionName)
+        try {
+            const collection = client.db(this.mongoConnection.databaseName).collection<MongoHistory>(this.mongoConnection.collectionName)
 
-        const id = overrideSessionId ? overrideSessionId : this.sessionId
-        const input = msgArray.find((msg) => msg.type === 'userMessage')
-        const output = msgArray.find((msg) => msg.type === 'apiMessage')
+            const id = overrideSessionId ? overrideSessionId : this.sessionId
+            const input = msgArray.find((msg) => msg.type === 'userMessage')
+            const output = msgArray.find((msg) => msg.type === 'apiMessage')
 
-        if (input) {
-            const newInputMessage = new HumanMessage(input.text)
-            const messageToAdd = [newInputMessage].map((msg) => ({
-                ...msg.toDict(),
-                timestamp: new Date() // Add timestamp to the message
-            }))
-            await collection.updateOne(
-                { sessionId: id },
-                {
-                    $push: { messages: { $each: messageToAdd } }
-                },
-                { upsert: true }
-            )
+            if (input) {
+                const newInputMessage = new HumanMessage(input.text)
+                const messageToAdd = [newInputMessage].map((msg) => ({
+                    ...msg.toDict(),
+                    timestamp: new Date() // Add timestamp to the message
+                }))
+                await collection.updateOne(
+                    { sessionId: id },
+                    {
+                        $push: { messages: { $each: messageToAdd } }
+                    },
+                    { upsert: true }
+                )
+            }
+
+            if (output) {
+                const newOutputMessage = new AIMessage(output.text)
+                const messageToAdd = [newOutputMessage].map((msg) => ({
+                    ...msg.toDict(),
+                    timestamp: new Date() // Add timestamp to the message
+                }))
+                await collection.updateOne(
+                    { sessionId: id },
+                    {
+                        $push: { messages: { $each: messageToAdd } }
+                    },
+                    { upsert: true }
+                )
+            }
+        } finally {
+            await client.close()
         }
-
-        if (output) {
-            const newOutputMessage = new AIMessage(output.text)
-            const messageToAdd = [newOutputMessage].map((msg) => ({
-                ...msg.toDict(),
-                timestamp: new Date() // Add timestamp to the message
-            }))
-            await collection.updateOne(
-                { sessionId: id },
-                {
-                    $push: { messages: { $each: messageToAdd } }
-                },
-                { upsert: true }
-            )
-        }
-
-        await client.close()
     }
 
     async clearChatMessages(overrideSessionId = ''): Promise<void> {
         const client = new MongoClient(this.mongoConnection.mongoDBConnectUrl, { driverInfo: this.mongoConnection.driverInfo })
-        const collection = client.db(this.mongoConnection.databaseName).collection(this.mongoConnection.collectionName)
+        try {
+            const collection = client.db(this.mongoConnection.databaseName).collection<MongoHistory>(this.mongoConnection.collectionName)
 
-        const id = overrideSessionId ? overrideSessionId : this.sessionId
-        await collection.deleteOne({ sessionId: id })
-        await this.clear()
-
-        await client.close()
+            const id = overrideSessionId ? overrideSessionId : this.sessionId
+            await collection.deleteOne({ sessionId: id })
+            await this.clear()
+        } finally {
+            await client.close()
+        }
     }
 }
 

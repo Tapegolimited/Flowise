@@ -175,7 +175,8 @@ module.exports = {
             }
         },
         {
-            files: ['src/__test_utils__/**/*.js'],
+            // The Jest runner and its shared transform are CommonJS.
+            files: ['src/__test_utils__/**/*.js', 'jest.config.js'],
             rules: {
                 '@typescript-eslint/no-require-imports': 'off'
             }

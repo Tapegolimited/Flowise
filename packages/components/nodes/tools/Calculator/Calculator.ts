@@ -1,6 +1,6 @@
 import { INode } from '../../../src/Interface'
 import { getBaseClasses } from '../../../src/utils'
-import { Calculator } from '@langchain/community/tools/calculator'
+import { Calculator } from '../../../src/activeTools'
 
 class Calculator_Tools implements INode {
     label: string

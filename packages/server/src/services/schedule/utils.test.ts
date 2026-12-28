@@ -14,6 +14,13 @@ import {
 // ─── validateCronExpression ───────────────────────────────────────────────────
 
 describe('validateCronExpression', () => {
+    it('bounds expression, list and timezone sizes before expansion', () => {
+        expect(validateCronExpression(' '.repeat(1025) + '0 0 * * *').valid).toBe(false)
+        expect(validateCronExpression(Array(65).fill('1').join(',') + ' 0 * * *').valid).toBe(false)
+        expect(validateCronExpression(Array.from({ length: 60 }, (_, i) => i).join(',') + ' 0 * * *').valid).toBe(true)
+        expect(validateCronExpression('0 0 * * *', 'A'.repeat(65)).valid).toBe(false)
+    })
+
     describe('valid expressions', () => {
         it('accepts wildcard every-minute expression', () => {
             expect(validateCronExpression('* * * * *')).toEqual({ valid: true })

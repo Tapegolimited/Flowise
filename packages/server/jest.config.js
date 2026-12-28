@@ -8,7 +8,9 @@ module.exports = {
     roots: ['<rootDir>/src'],
 
     // Use ts-jest to transform TypeScript files
+    transformIgnorePatterns: require('../../jest.esm.cjs').transformIgnorePatterns,
     transform: {
+        ...require('../../jest.esm.cjs').jsTransform,
         '^.+\\.tsx?$': 'ts-jest'
     },
 
@@ -18,12 +20,10 @@ module.exports = {
     // File extensions to recognize in module resolution
     moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
 
-    // uuid v10+ ships ESM-only; redirect to the CJS dist so Jest can require it.
     // typeorm is not resolvable via pnpm symlinks in the test runner; redirect to
     // the shared manual mock so all test files get the same decorator stubs without
     // needing an inline jest.mock() factory.
     moduleNameMapper: {
-        '^uuid$': '<rootDir>/node_modules/uuid/dist/index.js',
         '^typeorm$': '<rootDir>/__mocks__/typeorm.ts'
     },
 

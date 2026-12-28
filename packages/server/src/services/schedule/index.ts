@@ -60,7 +60,7 @@ export interface UpdateScheduleInput {
  * A fallback cron expression used when the provided one is invalid,
  * to prevent the schedule from being deleted and to allow users
  * to fix the cron expression without losing the schedule record.
- * The beat will skip execution if it detects this fallback expression, and will log an error for visibility.
+ * Always save an invalid fallback disabled. A real midnight schedule can use the same expression.
  */
 export const FALLBACK_CRON_EXPRESSION = '0 0 * * *' // daily at midnight UTC
 export const FALLBACK_TIMEZONE = 'UTC'
@@ -92,13 +92,14 @@ const createOrUpdateSchedule = async (input: CreateScheduleInput): Promise<Sched
                 cronExpression,
                 timezone
             }
-            if (input.enabled !== undefined) bodySchedule.enabled = input.enabled
+            if (!validation.valid) bodySchedule.enabled = false
+            else if (input.enabled !== undefined) bodySchedule.enabled = input.enabled
             if (input.scheduleInputMode !== undefined) bodySchedule.scheduleInputMode = input.scheduleInputMode
             if (input.defaultInput !== undefined) bodySchedule.defaultInput = input.defaultInput
             if (input.defaultForm !== undefined) bodySchedule.defaultForm = input.defaultForm
             if (input.nodeId !== undefined) bodySchedule.nodeId = input.nodeId
             bodySchedule.endDate = input.endDate ?? null
-            bodySchedule.nextRunAt = computeNextRunAt(cronExpression, timezone) ?? null
+            bodySchedule.nextRunAt = validation.valid ? computeNextRunAt(cronExpression, timezone) ?? null : null
 
             // NOTE: Use assign + merge to update `endDate` and `nextRunAt` even if they are null
             Object.assign(updateSchedule, bodySchedule)
@@ -114,12 +115,12 @@ const createOrUpdateSchedule = async (input: CreateScheduleInput): Promise<Sched
             nodeId: input.nodeId,
             cronExpression: cronExpression,
             timezone: timezone,
-            enabled: input.enabled !== undefined ? input.enabled : validation.valid, // default to enabled if valid, disabled if invalid
+            enabled: validation.valid && (input.enabled ?? true),
             scheduleInputMode: input.scheduleInputMode,
             defaultInput: input.defaultInput,
             defaultForm: input.defaultForm,
             endDate: input.endDate,
-            nextRunAt: computeNextRunAt(cronExpression, timezone) ?? undefined,
+            nextRunAt: validation.valid ? computeNextRunAt(cronExpression, timezone) ?? undefined : undefined,
             workspaceId: input.workspaceId
         })
 

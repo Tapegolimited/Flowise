@@ -5,7 +5,16 @@ import logger from '../utils/logger'
 const QUEUE_REDIS_EVENT_STREAM_MAX_LEN = process.env.QUEUE_REDIS_EVENT_STREAM_MAX_LEN
     ? parseInt(process.env.QUEUE_REDIS_EVENT_STREAM_MAX_LEN)
     : 10000
-const WORKER_CONCURRENCY = process.env.WORKER_CONCURRENCY ? parseInt(process.env.WORKER_CONCURRENCY) : 100000
+// A worker process starts one pool for each of prediction, upsert and schedule.
+// Increase the per-pool setting only after measuring their combined load.
+export const workerConcurrency = (configured: string | undefined): number => {
+    if (!configured) return 1
+    const count = Number(configured)
+    if (!/^\d+$/.test(configured) || !Number.isSafeInteger(count) || count < 1) {
+        throw new Error('WORKER_CONCURRENCY must be a positive integer')
+    }
+    return count
+}
 const REMOVE_ON_AGE = process.env.REMOVE_ON_AGE ? parseInt(process.env.REMOVE_ON_AGE) : -1
 const REMOVE_ON_COUNT = process.env.REMOVE_ON_COUNT ? parseInt(process.env.REMOVE_ON_COUNT) : -1
 
@@ -42,13 +51,10 @@ export abstract class BaseQueue {
 
         // Only override removal options if age or count is specified
         if (REMOVE_ON_AGE !== -1 || REMOVE_ON_COUNT !== -1) {
-            const keepJobObj: KeepJobs = {}
-            if (REMOVE_ON_AGE !== -1) {
-                keepJobObj.age = REMOVE_ON_AGE
-            }
-            if (REMOVE_ON_COUNT !== -1) {
-                keepJobObj.count = REMOVE_ON_COUNT
-            }
+            const keepJobObj: KeepJobs =
+                REMOVE_ON_AGE === -1
+                    ? { count: REMOVE_ON_COUNT }
+                    : { age: REMOVE_ON_AGE, ...(REMOVE_ON_COUNT === -1 ? {} : { count: REMOVE_ON_COUNT }) }
             removeOnFail = keepJobObj
             removeOnComplete = keepJobObj
         }
@@ -56,7 +62,7 @@ export abstract class BaseQueue {
         return await this.queue.add(jobId, jobData, { removeOnFail, removeOnComplete })
     }
 
-    public createWorker(concurrency: number = WORKER_CONCURRENCY): Worker {
+    public createWorker(concurrency: number = workerConcurrency(process.env.WORKER_CONCURRENCY)): Worker {
         try {
             this.worker = new Worker(
                 this.queue.name,

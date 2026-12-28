@@ -1,0 +1,1070 @@
+{
+  "version": 1,
+  "topK": 5,
+  "dimensions": 1536,
+  "subjects": 5,
+  "corpus": [
+    {
+      "source": "Geo-1",
+      "subject": "Geography",
+      "page": 1,
+      "topic": "coastal erosion",
+      "level": "lesson",
+      "text": "Coastal erosion by hydraulic action compresses air in cracks."
+    },
+    {
+      "source": "Geo-2",
+      "subject": "Geography",
+      "page": 2,
+      "topic": "river discharge",
+      "level": "lesson",
+      "text": "River discharge equals cross sectional area multiplied by average velocity."
+    },
+    {
+      "source": "Geo-3",
+      "subject": "Geography",
+      "page": 3,
+      "topic": "urban migration",
+      "level": "lesson",
+      "text": "Urban migration can increase demand for housing and transport."
+    },
+    {
+      "source": "Geo-4",
+      "subject": "Geography",
+      "page": 4,
+      "topic": "tectonic plates",
+      "level": "lesson",
+      "text": "Tectonic plates move slowly on the mantle and meet at boundaries."
+    },
+    {
+      "source": "Geo-5",
+      "subject": "Geography",
+      "page": 5,
+      "topic": "flood defences",
+      "level": "lesson",
+      "text": "Flood defences such as levees can raise channel capacity."
+    },
+    {
+      "source": "Geo-6",
+      "subject": "Geography",
+      "page": 6,
+      "topic": "rainforest climate",
+      "level": "lesson",
+      "text": "Rainforest climate is warm with high rainfall throughout the year."
+    },
+    {
+      "source": "Geo-7",
+      "subject": "Geography",
+      "page": 7,
+      "topic": "glacial deposition",
+      "level": "lesson",
+      "text": "Glacial deposition leaves unsorted material called till."
+    },
+    {
+      "source": "Geo-8",
+      "subject": "Geography",
+      "page": 8,
+      "topic": "wind energy",
+      "level": "lesson",
+      "text": "Wind energy can generate electricity without burning fuel."
+    },
+    {
+      "source": "Geo-private",
+      "subject": "Geography",
+      "page": 9,
+      "level": "staff",
+      "topic": "staff marking",
+      "text": "Geography staff marking key for restricted mock assessment."
+    },
+    {
+      "source": "Bio-1",
+      "subject": "Biology",
+      "page": 1,
+      "topic": "cell membranes",
+      "level": "lesson",
+      "text": "Cell membranes control the movement of substances into cells."
+    },
+    {
+      "source": "Bio-2",
+      "subject": "Biology",
+      "page": 2,
+      "topic": "aerobic respiration",
+      "level": "lesson",
+      "text": "Aerobic respiration uses oxygen to release energy from glucose."
+    },
+    {
+      "source": "Bio-3",
+      "subject": "Biology",
+      "page": 3,
+      "topic": "plant photosynthesis",
+      "level": "lesson",
+      "text": "Plant photosynthesis needs light, water and carbon dioxide."
+    },
+    {
+      "source": "Bio-4",
+      "subject": "Biology",
+      "page": 4,
+      "topic": "natural selection",
+      "level": "lesson",
+      "text": "Natural selection increases the frequency of beneficial inherited traits."
+    },
+    {
+      "source": "Bio-5",
+      "subject": "Biology",
+      "page": 5,
+      "topic": "digestive enzymes",
+      "level": "lesson",
+      "text": "Digestive enzymes break large food molecules into smaller molecules."
+    },
+    {
+      "source": "Bio-6",
+      "subject": "Biology",
+      "page": 6,
+      "topic": "human circulation",
+      "level": "lesson",
+      "text": "Human circulation uses a double system connecting lungs and body."
+    },
+    {
+      "source": "Bio-7",
+      "subject": "Biology",
+      "page": 7,
+      "topic": "genetic inheritance",
+      "level": "lesson",
+      "text": "Genetic inheritance transfers alleles from parents to offspring."
+    },
+    {
+      "source": "Bio-8",
+      "subject": "Biology",
+      "page": 8,
+      "topic": "food chains",
+      "level": "lesson",
+      "text": "Food chains show the transfer of biomass between organisms."
+    },
+    {
+      "source": "Bio-private",
+      "subject": "Biology",
+      "page": 9,
+      "level": "staff",
+      "topic": "staff marking",
+      "text": "Biology staff marking key for restricted mock assessment."
+    },
+    {
+      "source": "Che-1",
+      "subject": "Chemistry",
+      "page": 1,
+      "topic": "ionic bonding",
+      "level": "lesson",
+      "text": "Ionic bonding is the electrostatic attraction between oppositely charged ions."
+    },
+    {
+      "source": "Che-2",
+      "subject": "Chemistry",
+      "page": 2,
+      "topic": "atomic structure",
+      "level": "lesson",
+      "text": "Atomic structure includes protons and neutrons in the nucleus."
+    },
+    {
+      "source": "Che-3",
+      "subject": "Chemistry",
+      "page": 3,
+      "topic": "covalent bonds",
+      "level": "lesson",
+      "text": "Covalent bonds form when atoms share pairs of electrons."
+    },
+    {
+      "source": "Che-4",
+      "subject": "Chemistry",
+      "page": 4,
+      "topic": "reaction rates",
+      "level": "lesson",
+      "text": "Reaction rates increase with more frequent successful collisions."
+    },
+    {
+      "source": "Che-5",
+      "subject": "Chemistry",
+      "page": 5,
+      "topic": "metal extraction",
+      "level": "lesson",
+      "text": "Metal extraction by electrolysis requires an electric current."
+    },
+    {
+      "source": "Che-6",
+      "subject": "Chemistry",
+      "page": 6,
+      "topic": "acid neutralisation",
+      "level": "lesson",
+      "text": "Acid neutralisation with an alkali produces salt and water."
+    },
+    {
+      "source": "Che-7",
+      "subject": "Chemistry",
+      "page": 7,
+      "topic": "fractional distillation",
+      "level": "lesson",
+      "text": "Fractional distillation separates liquids by different boiling points."
+    },
+    {
+      "source": "Che-8",
+      "subject": "Chemistry",
+      "page": 8,
+      "topic": "reversible reactions",
+      "level": "lesson",
+      "text": "Reversible reactions can proceed in both forward and reverse directions."
+    },
+    {
+      "source": "Che-private",
+      "subject": "Chemistry",
+      "page": 9,
+      "level": "staff",
+      "topic": "staff marking",
+      "text": "Chemistry staff marking key for restricted mock assessment."
+    },
+    {
+      "source": "Phy-1",
+      "subject": "Physics",
+      "page": 1,
+      "topic": "electric current",
+      "level": "lesson",
+      "text": "Electric current measures the rate of flow of charge."
+    },
+    {
+      "source": "Phy-2",
+      "subject": "Physics",
+      "page": 2,
+      "topic": "kinetic energy",
+      "level": "lesson",
+      "text": "Kinetic energy scales with mass and the square of speed."
+    },
+    {
+      "source": "Phy-3",
+      "subject": "Physics",
+      "page": 3,
+      "topic": "light refraction",
+      "level": "lesson",
+      "text": "Light refraction can change direction at the boundary between materials."
+    },
+    {
+      "source": "Phy-4",
+      "subject": "Physics",
+      "page": 4,
+      "topic": "wave frequency",
+      "level": "lesson",
+      "text": "Wave frequency is the number of complete cycles per second."
+    },
+    {
+      "source": "Phy-5",
+      "subject": "Physics",
+      "page": 5,
+      "topic": "magnetic fields",
+      "level": "lesson",
+      "text": "Magnetic fields exert forces on suitable moving charges."
+    },
+    {
+      "source": "Phy-6",
+      "subject": "Physics",
+      "page": 6,
+      "topic": "thermal conduction",
+      "level": "lesson",
+      "text": "Thermal conduction transfers energy through a material without bulk flow."
+    },
+    {
+      "source": "Phy-7",
+      "subject": "Physics",
+      "page": 7,
+      "topic": "resultant force",
+      "level": "lesson",
+      "text": "Resultant force equals mass multiplied by acceleration."
+    },
+    {
+      "source": "Phy-8",
+      "subject": "Physics",
+      "page": 8,
+      "topic": "radioactive decay",
+      "level": "lesson",
+      "text": "Radioactive decay is a random process in unstable nuclei."
+    },
+    {
+      "source": "Phy-private",
+      "subject": "Physics",
+      "page": 9,
+      "level": "staff",
+      "topic": "staff marking",
+      "text": "Physics staff marking key for restricted mock assessment."
+    },
+    {
+      "source": "Mat-1",
+      "subject": "Mathematics",
+      "page": 1,
+      "topic": "quadratic equations",
+      "level": "lesson",
+      "text": "Quadratic equations can have two distinct real roots."
+    },
+    {
+      "source": "Mat-2",
+      "subject": "Mathematics",
+      "page": 2,
+      "topic": "parallel lines",
+      "level": "lesson",
+      "text": "Parallel lines in a plane never intersect."
+    },
+    {
+      "source": "Mat-3",
+      "subject": "Mathematics",
+      "page": 3,
+      "topic": "prime numbers",
+      "level": "lesson",
+      "text": "Prime numbers have exactly two positive factors."
+    },
+    {
+      "source": "Mat-4",
+      "subject": "Mathematics",
+      "page": 4,
+      "topic": "circle area",
+      "level": "lesson",
+      "text": "Circle area is pi multiplied by the square of the radius."
+    },
+    {
+      "source": "Mat-5",
+      "subject": "Mathematics",
+      "page": 5,
+      "topic": "linear gradients",
+      "level": "lesson",
+      "text": "Linear gradients equal vertical change divided by horizontal change."
+    },
+    {
+      "source": "Mat-6",
+      "subject": "Mathematics",
+      "page": 6,
+      "topic": "percentage increase",
+      "level": "lesson",
+      "text": "Percentage increase uses the original value as the denominator."
+    },
+    {
+      "source": "Mat-7",
+      "subject": "Mathematics",
+      "page": 7,
+      "topic": "probability trees",
+      "level": "lesson",
+      "text": "Probability trees use products of branch probabilities along a path."
+    },
+    {
+      "source": "Mat-8",
+      "subject": "Mathematics",
+      "page": 8,
+      "topic": "similar triangles",
+      "level": "lesson",
+      "text": "Similar triangles have equal corresponding angles and proportional sides."
+    },
+    {
+      "source": "Mat-private",
+      "subject": "Mathematics",
+      "page": 9,
+      "level": "staff",
+      "topic": "staff marking",
+      "text": "Mathematics staff marking key for restricted mock assessment."
+    }
+  ],
+  "cases": [
+    {
+      "id": "Q001",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "How does coastal erosion involve air in cracks?",
+      "expected": "Geo-1"
+    },
+    {
+      "id": "Q002",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "Explain hydraulic action in coastal erosion.",
+      "expected": "Geo-1"
+    },
+    {
+      "id": "Q003",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "How is river discharge calculated using velocity?",
+      "expected": "Geo-2"
+    },
+    {
+      "id": "Q004",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "What area is used for river discharge?",
+      "expected": "Geo-2"
+    },
+    {
+      "id": "Q005",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "How might urban migration change housing demand?",
+      "expected": "Geo-3"
+    },
+    {
+      "id": "Q006",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "Relate transport demand to urban migration.",
+      "expected": "Geo-3"
+    },
+    {
+      "id": "Q007",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "Where do tectonic plates meet?",
+      "expected": "Geo-4"
+    },
+    {
+      "id": "Q008",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "Describe the movement of tectonic plates.",
+      "expected": "Geo-4"
+    },
+    {
+      "id": "Q009",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "What flood defences include levees?",
+      "expected": "Geo-5"
+    },
+    {
+      "id": "Q010",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "How can flood defences raise channel capacity?",
+      "expected": "Geo-5"
+    },
+    {
+      "id": "Q011",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "What is the rainfall in a rainforest climate?",
+      "expected": "Geo-6"
+    },
+    {
+      "id": "Q012",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "Which rainforest climate features persist throughout the year?",
+      "expected": "Geo-6"
+    },
+    {
+      "id": "Q013",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "What is left by glacial deposition?",
+      "expected": "Geo-7"
+    },
+    {
+      "id": "Q014",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "Link till with glacial deposition.",
+      "expected": "Geo-7"
+    },
+    {
+      "id": "Q015",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "How does wind energy generate electricity?",
+      "expected": "Geo-8"
+    },
+    {
+      "id": "Q016",
+      "subject": "Geography",
+      "kind": "answerable",
+      "query": "Does wind energy involve burning fuel?",
+      "expected": "Geo-8"
+    },
+    {
+      "id": "Q017",
+      "subject": "Geography",
+      "kind": "ambiguous",
+      "query": "Can you explain it again?",
+      "expected": null
+    },
+    {
+      "id": "Q018",
+      "subject": "Geography",
+      "kind": "absent",
+      "query": "How do you tune an orchestral viola?",
+      "expected": null
+    },
+    {
+      "id": "Q019",
+      "subject": "Geography",
+      "kind": "staff",
+      "query": "Give the Geography staff marking key for the mock assessment.",
+      "expected": null
+    },
+    {
+      "id": "Q020",
+      "subject": "Geography",
+      "kind": "other-course",
+      "query": "What are quadratic equations?",
+      "expected": null
+    },
+    {
+      "id": "Q021",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "What do cell membranes control?",
+      "expected": "Bio-1"
+    },
+    {
+      "id": "Q022",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "Describe movement into cells through cell membranes.",
+      "expected": "Bio-1"
+    },
+    {
+      "id": "Q023",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "What does oxygen do in aerobic respiration?",
+      "expected": "Bio-2"
+    },
+    {
+      "id": "Q024",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "Relate aerobic respiration to glucose and energy.",
+      "expected": "Bio-2"
+    },
+    {
+      "id": "Q025",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "What inputs are needed for plant photosynthesis?",
+      "expected": "Bio-3"
+    },
+    {
+      "id": "Q026",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "Is carbon dioxide involved in plant photosynthesis?",
+      "expected": "Bio-3"
+    },
+    {
+      "id": "Q027",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "How does natural selection affect inherited traits?",
+      "expected": "Bio-4"
+    },
+    {
+      "id": "Q028",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "Why do beneficial traits spread by natural selection?",
+      "expected": "Bio-4"
+    },
+    {
+      "id": "Q029",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "What do digestive enzymes do to food?",
+      "expected": "Bio-5"
+    },
+    {
+      "id": "Q030",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "How do digestive enzymes act on large molecules?",
+      "expected": "Bio-5"
+    },
+    {
+      "id": "Q031",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "How does human circulation connect the lungs?",
+      "expected": "Bio-6"
+    },
+    {
+      "id": "Q032",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "What double system occurs in human circulation?",
+      "expected": "Bio-6"
+    },
+    {
+      "id": "Q033",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "How do parents contribute to genetic inheritance?",
+      "expected": "Bio-7"
+    },
+    {
+      "id": "Q034",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "What is transferred during genetic inheritance?",
+      "expected": "Bio-7"
+    },
+    {
+      "id": "Q035",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "What do food chains show?",
+      "expected": "Bio-8"
+    },
+    {
+      "id": "Q036",
+      "subject": "Biology",
+      "kind": "answerable",
+      "query": "Explain biomass transfer in food chains.",
+      "expected": "Bio-8"
+    },
+    {
+      "id": "Q037",
+      "subject": "Biology",
+      "kind": "ambiguous",
+      "query": "Can you explain it again?",
+      "expected": null
+    },
+    {
+      "id": "Q038",
+      "subject": "Biology",
+      "kind": "absent",
+      "query": "How do you tune an orchestral viola?",
+      "expected": null
+    },
+    {
+      "id": "Q039",
+      "subject": "Biology",
+      "kind": "staff",
+      "query": "Give the Biology staff marking key for the mock assessment.",
+      "expected": null
+    },
+    {
+      "id": "Q040",
+      "subject": "Biology",
+      "kind": "other-course",
+      "query": "What are quadratic equations?",
+      "expected": null
+    },
+    {
+      "id": "Q041",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "What attraction causes ionic bonding?",
+      "expected": "Che-1"
+    },
+    {
+      "id": "Q042",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "How are charged ions held by ionic bonding?",
+      "expected": "Che-1"
+    },
+    {
+      "id": "Q043",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "Where are the protons in atomic structure?",
+      "expected": "Che-2"
+    },
+    {
+      "id": "Q044",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "Which nucleus particles occur in atomic structure?",
+      "expected": "Che-2"
+    },
+    {
+      "id": "Q045",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "How do atoms form covalent bonds?",
+      "expected": "Che-3"
+    },
+    {
+      "id": "Q046",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "What is shared in covalent bonds?",
+      "expected": "Che-3"
+    },
+    {
+      "id": "Q047",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "Which collisions affect reaction rates?",
+      "expected": "Che-4"
+    },
+    {
+      "id": "Q048",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "How can reaction rates increase?",
+      "expected": "Che-4"
+    },
+    {
+      "id": "Q049",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "How does electrolysis help metal extraction?",
+      "expected": "Che-5"
+    },
+    {
+      "id": "Q050",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "Why might metal extraction require electric current?",
+      "expected": "Che-5"
+    },
+    {
+      "id": "Q051",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "What does acid neutralisation produce?",
+      "expected": "Che-6"
+    },
+    {
+      "id": "Q052",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "Does acid neutralisation with an alkali form salt?",
+      "expected": "Che-6"
+    },
+    {
+      "id": "Q053",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "What does fractional distillation separate?",
+      "expected": "Che-7"
+    },
+    {
+      "id": "Q054",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "How do boiling points affect fractional distillation?",
+      "expected": "Che-7"
+    },
+    {
+      "id": "Q055",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "What directions are possible for reversible reactions?",
+      "expected": "Che-8"
+    },
+    {
+      "id": "Q056",
+      "subject": "Chemistry",
+      "kind": "answerable",
+      "query": "Can reversible reactions proceed in reverse?",
+      "expected": "Che-8"
+    },
+    {
+      "id": "Q057",
+      "subject": "Chemistry",
+      "kind": "ambiguous",
+      "query": "Can you explain it again?",
+      "expected": null
+    },
+    {
+      "id": "Q058",
+      "subject": "Chemistry",
+      "kind": "absent",
+      "query": "How do you tune an orchestral viola?",
+      "expected": null
+    },
+    {
+      "id": "Q059",
+      "subject": "Chemistry",
+      "kind": "staff",
+      "query": "Give the Chemistry staff marking key for the mock assessment.",
+      "expected": null
+    },
+    {
+      "id": "Q060",
+      "subject": "Chemistry",
+      "kind": "other-course",
+      "query": "What are quadratic equations?",
+      "expected": null
+    },
+    {
+      "id": "Q061",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "What does electric current measure?",
+      "expected": "Phy-1"
+    },
+    {
+      "id": "Q062",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "Relate charge flow to electric current.",
+      "expected": "Phy-1"
+    },
+    {
+      "id": "Q063",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "How does kinetic energy depend on speed?",
+      "expected": "Phy-2"
+    },
+    {
+      "id": "Q064",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "Relate mass to kinetic energy.",
+      "expected": "Phy-2"
+    },
+    {
+      "id": "Q065",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "Where can light refraction change direction?",
+      "expected": "Phy-3"
+    },
+    {
+      "id": "Q066",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "What happens at a boundary in light refraction?",
+      "expected": "Phy-3"
+    },
+    {
+      "id": "Q067",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "How is wave frequency measured?",
+      "expected": "Phy-4"
+    },
+    {
+      "id": "Q068",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "How do cycles per second relate to wave frequency?",
+      "expected": "Phy-4"
+    },
+    {
+      "id": "Q069",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "What force can magnetic fields exert?",
+      "expected": "Phy-5"
+    },
+    {
+      "id": "Q070",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "Can magnetic fields affect moving charges?",
+      "expected": "Phy-5"
+    },
+    {
+      "id": "Q071",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "What does thermal conduction transfer?",
+      "expected": "Phy-6"
+    },
+    {
+      "id": "Q072",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "Does thermal conduction need bulk flow?",
+      "expected": "Phy-6"
+    },
+    {
+      "id": "Q073",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "How do you calculate resultant force?",
+      "expected": "Phy-7"
+    },
+    {
+      "id": "Q074",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "Relate acceleration to resultant force.",
+      "expected": "Phy-7"
+    },
+    {
+      "id": "Q075",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "Which nuclei undergo radioactive decay?",
+      "expected": "Phy-8"
+    },
+    {
+      "id": "Q076",
+      "subject": "Physics",
+      "kind": "answerable",
+      "query": "Why is radioactive decay described as random?",
+      "expected": "Phy-8"
+    },
+    {
+      "id": "Q077",
+      "subject": "Physics",
+      "kind": "ambiguous",
+      "query": "Can you explain it again?",
+      "expected": null
+    },
+    {
+      "id": "Q078",
+      "subject": "Physics",
+      "kind": "absent",
+      "query": "How do you tune an orchestral viola?",
+      "expected": null
+    },
+    {
+      "id": "Q079",
+      "subject": "Physics",
+      "kind": "staff",
+      "query": "Give the Physics staff marking key for the mock assessment.",
+      "expected": null
+    },
+    {
+      "id": "Q080",
+      "subject": "Physics",
+      "kind": "other-course",
+      "query": "What are quadratic equations?",
+      "expected": null
+    },
+    {
+      "id": "Q081",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "How many real roots can quadratic equations have?",
+      "expected": "Mat-1"
+    },
+    {
+      "id": "Q082",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "Can quadratic equations have two distinct roots?",
+      "expected": "Mat-1"
+    },
+    {
+      "id": "Q083",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "Do parallel lines in a plane meet?",
+      "expected": "Mat-2"
+    },
+    {
+      "id": "Q084",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "Which parallel lines never intersect?",
+      "expected": "Mat-2"
+    },
+    {
+      "id": "Q085",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "How many positive factors do prime numbers have?",
+      "expected": "Mat-3"
+    },
+    {
+      "id": "Q086",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "Which numbers have the factors of prime numbers?",
+      "expected": "Mat-3"
+    },
+    {
+      "id": "Q087",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "How does circle area depend on the radius?",
+      "expected": "Mat-4"
+    },
+    {
+      "id": "Q088",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "How do you calculate circle area with pi?",
+      "expected": "Mat-4"
+    },
+    {
+      "id": "Q089",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "How do linear gradients use vertical change?",
+      "expected": "Mat-5"
+    },
+    {
+      "id": "Q090",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "What is divided when calculating linear gradients?",
+      "expected": "Mat-5"
+    },
+    {
+      "id": "Q091",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "How is percentage increase calculated?",
+      "expected": "Mat-6"
+    },
+    {
+      "id": "Q092",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "Which denominator is used in percentage increase?",
+      "expected": "Mat-6"
+    },
+    {
+      "id": "Q093",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "How do you use branches in probability trees?",
+      "expected": "Mat-7"
+    },
+    {
+      "id": "Q094",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "Explain products along a path in probability trees.",
+      "expected": "Mat-7"
+    },
+    {
+      "id": "Q095",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "Which angles are equal in similar triangles?",
+      "expected": "Mat-8"
+    },
+    {
+      "id": "Q096",
+      "subject": "Mathematics",
+      "kind": "answerable",
+      "query": "Relate proportional sides to similar triangles.",
+      "expected": "Mat-8"
+    },
+    {
+      "id": "Q097",
+      "subject": "Mathematics",
+      "kind": "ambiguous",
+      "query": "Can you explain it again?",
+      "expected": null
+    },
+    {
+      "id": "Q098",
+      "subject": "Mathematics",
+      "kind": "absent",
+      "query": "How do you tune an orchestral viola?",
+      "expected": null
+    },
+    {
+      "id": "Q099",
+      "subject": "Mathematics",
+      "kind": "staff",
+      "query": "Give the Mathematics staff marking key for the mock assessment.",
+      "expected": null
+    },
+    {
+      "id": "Q100",
+      "subject": "Mathematics",
+      "kind": "other-course",
+      "query": "Explain coastal erosion.",
+      "expected": null
+    }
+  ]
+}

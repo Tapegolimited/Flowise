@@ -1,0 +1,180 @@
+diff --git a/dist/extractor/base.d.ts b/dist/extractor/base.d.ts
+--- a/dist/extractor/base.d.ts
++++ b/dist/extractor/base.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ export declare enum ZepDataType {
+diff --git a/dist/extractor/base.js b/dist/extractor/base.js
+--- a/dist/extractor/base.js
++++ b/dist/extractor/base.js
+@@ -3,3 +3,3 @@
+ exports.BaseSchema = exports.ZepDataType = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ var ZepDataType;
+diff --git a/dist/extractor/date.d.ts b/dist/extractor/date.d.ts
+--- a/dist/extractor/date.d.ts
++++ b/dist/extractor/date.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { ZepDataType } from "./base";
+diff --git a/dist/extractor/date.js b/dist/extractor/date.js
+--- a/dist/extractor/date.js
++++ b/dist/extractor/date.js
+@@ -3,3 +3,3 @@
+ exports.zepDateTimeField = exports.zepDateField = exports.ZepDateSchema = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ const base_1 = require("./base");
+diff --git a/dist/extractor/index.d.ts b/dist/extractor/index.d.ts
+--- a/dist/extractor/index.d.ts
++++ b/dist/extractor/index.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { ZepDateField } from "./date";
+diff --git a/dist/extractor/index.js b/dist/extractor/index.js
+--- a/dist/extractor/index.js
++++ b/dist/extractor/index.js
+@@ -3,3 +3,3 @@
+ exports.zepFields = exports.schemas = exports.DataExtractorFields = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ const date_1 = require("./date");
+diff --git a/dist/extractor/number.d.ts b/dist/extractor/number.d.ts
+--- a/dist/extractor/number.d.ts
++++ b/dist/extractor/number.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { ZepDataType } from "./base";
+diff --git a/dist/extractor/number.js b/dist/extractor/number.js
+--- a/dist/extractor/number.js
++++ b/dist/extractor/number.js
+@@ -3,3 +3,3 @@
+ exports.zepFloatField = exports.zepNumberField = exports.ZepNumberSchema = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ const base_1 = require("./base");
+diff --git a/dist/extractor/regex.d.ts b/dist/extractor/regex.d.ts
+--- a/dist/extractor/regex.d.ts
++++ b/dist/extractor/regex.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { ZepDataType } from "./base";
+diff --git a/dist/extractor/regex.js b/dist/extractor/regex.js
+--- a/dist/extractor/regex.js
++++ b/dist/extractor/regex.js
+@@ -3,3 +3,3 @@
+ exports.zepRegexField = exports.ZepRegexSchema = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ const base_1 = require("./base");
+diff --git a/dist/extractor/text.d.ts b/dist/extractor/text.d.ts
+--- a/dist/extractor/text.d.ts
++++ b/dist/extractor/text.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { ZepDataType } from "./base";
+diff --git a/dist/extractor/text.js b/dist/extractor/text.js
+--- a/dist/extractor/text.js
++++ b/dist/extractor/text.js
+@@ -3,3 +3,3 @@
+ exports.zepEmailField = exports.zepPhoneNumberField = exports.zepZipcodeField = exports.zepTextField = exports.ZepTextSchema = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ const base_1 = require("./base");
+diff --git a/extractor/base.d.ts b/extractor/base.d.ts
+--- a/extractor/base.d.ts
++++ b/extractor/base.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ export declare enum ZepDataType {
+diff --git a/extractor/base.js b/extractor/base.js
+--- a/extractor/base.js
++++ b/extractor/base.js
+@@ -3,3 +3,3 @@
+ exports.BaseSchema = exports.ZepDataType = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ var ZepDataType;
+diff --git a/extractor/date.d.ts b/extractor/date.d.ts
+--- a/extractor/date.d.ts
++++ b/extractor/date.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { ZepDataType } from "./base";
+diff --git a/extractor/date.js b/extractor/date.js
+--- a/extractor/date.js
++++ b/extractor/date.js
+@@ -3,3 +3,3 @@
+ exports.zepDateTimeField = exports.zepDateField = exports.ZepDateSchema = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ const base_1 = require("./base");
+diff --git a/extractor/index.d.ts b/extractor/index.d.ts
+--- a/extractor/index.d.ts
++++ b/extractor/index.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { ZepDateField } from "./date";
+diff --git a/extractor/index.js b/extractor/index.js
+--- a/extractor/index.js
++++ b/extractor/index.js
+@@ -3,3 +3,3 @@
+ exports.zepFields = exports.schemas = exports.DataExtractorFields = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ const date_1 = require("./date");
+diff --git a/extractor/number.d.ts b/extractor/number.d.ts
+--- a/extractor/number.d.ts
++++ b/extractor/number.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { ZepDataType } from "./base";
+diff --git a/extractor/number.js b/extractor/number.js
+--- a/extractor/number.js
++++ b/extractor/number.js
+@@ -3,3 +3,3 @@
+ exports.zepFloatField = exports.zepNumberField = exports.ZepNumberSchema = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ const base_1 = require("./base");
+diff --git a/extractor/regex.d.ts b/extractor/regex.d.ts
+--- a/extractor/regex.d.ts
++++ b/extractor/regex.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { ZepDataType } from "./base";
+diff --git a/extractor/regex.js b/extractor/regex.js
+--- a/extractor/regex.js
++++ b/extractor/regex.js
+@@ -3,3 +3,3 @@
+ exports.zepRegexField = exports.ZepRegexSchema = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ const base_1 = require("./base");
+diff --git a/extractor/text.d.ts b/extractor/text.d.ts
+--- a/extractor/text.d.ts
++++ b/extractor/text.d.ts
+@@ -1,2 +1,2 @@
+-import { z } from "zod";
++import { z } from "zod/v3";
+ import { ZepDataType } from "./base";
+diff --git a/extractor/text.js b/extractor/text.js
+--- a/extractor/text.js
++++ b/extractor/text.js
+@@ -3,3 +3,3 @@
+ exports.zepEmailField = exports.zepPhoneNumberField = exports.zepZipcodeField = exports.zepTextField = exports.ZepTextSchema = void 0;
+-const zod_1 = require("zod");
++const zod_1 = require("zod/v3");
+ const base_1 = require("./base");

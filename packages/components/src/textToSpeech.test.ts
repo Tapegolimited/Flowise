@@ -74,6 +74,27 @@ describe.each(['openai', 'elevenlabs'])('visual speech projection: %s', (provide
         expect(getCredentialData).not.toHaveBeenCalled()
     })
 
+    it('preserves frame size and byte order through split reads', async () => {
+        const parts = [Buffer.alloc(300, 1), Buffer.alloc(700, 2), Buffer.alloc(281, 3)]
+        const source = Readable.toWeb(Readable.from(parts))
+        providerMock().mockResolvedValueOnce(provider === 'openai' ? { body: source } : source)
+        const received: Buffer[] = []
+        const end = jest.fn()
+        await convertTextToSpeechStream(original, config, options, new AbortController(), jest.fn(), (b) => received.push(b), end)
+        expect(received.map((b) => b.length)).toEqual([640, 640, 1])
+        expect(Buffer.concat(received)).toEqual(Buffer.concat(parts))
+        expect(end).toHaveBeenCalledTimes(1)
+    })
+
+    it('never completes if stopped by the final audio callback', async () => {
+        const ctl = new AbortController()
+        const end = jest.fn()
+        await expect(convertTextToSpeechStream(original, config, options, ctl, jest.fn(), () => ctl.abort(), end)).rejects.toThrow(
+            'aborted'
+        )
+        expect(end).not.toHaveBeenCalled()
+    })
+
     it('preserves in-flight abort and never completes aborted playback', async () => {
         const abort = new AbortController()
         const onEnd = jest.fn()

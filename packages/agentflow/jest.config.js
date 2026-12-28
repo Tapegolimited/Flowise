@@ -2,7 +2,9 @@
 const baseConfig = {
     preset: 'ts-jest',
     roots: ['<rootDir>/src'],
+    transformIgnorePatterns: require('../../jest.esm.cjs').transformIgnorePatterns,
     transform: {
+        ...require('../../jest.esm.cjs').jsTransform,
         '^.+\\.tsx?$': [
             'ts-jest',
             {

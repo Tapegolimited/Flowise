@@ -12,6 +12,8 @@ class LangWatch_Analytic implements INode {
     inputs?: INodeParams[]
     credential: INodeParams
 
+    readonly deprecateMessage = 'LangWatch is unavailable in this build. Saved settings are retained.'
+
     constructor() {
         this.label = 'LangWatch'
         this.name = 'LangWatch'

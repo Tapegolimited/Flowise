@@ -1,0 +1,68 @@
+diff --git a/dist/utils/tiktoken.js b/dist/utils/tiktoken.js
+--- a/dist/utils/tiktoken.js
++++ b/dist/utils/tiktoken.js
+@@ -2,3 +2,2 @@
+ import { Tiktoken, getEncodingNameForModel } from "js-tiktoken/lite";
+-import { AsyncCaller } from "./async_caller.js";
+ // src/utils/tiktoken.ts
+@@ -8,10 +7,19 @@
+ });
+-const cache = {};
+-const caller = /* #__PURE__ */ new AsyncCaller({});
++// Use the exact, locked rank tables shipped with js-tiktoken. No secondary HTTP dependency.
++const packaged = Object.freeze({
++	gpt2: () => import("js-tiktoken/ranks/gpt2"),
++	r50k_base: () => import("js-tiktoken/ranks/r50k_base"),
++	p50k_base: () => import("js-tiktoken/ranks/p50k_base"),
++	p50k_edit: () => import("js-tiktoken/ranks/p50k_edit"),
++	cl100k_base: () => import("js-tiktoken/ranks/cl100k_base"),
++	o200k_base: () => import("js-tiktoken/ranks/o200k_base"),
++});
++const cache = new Map();
+ async function getEncoding(encoding) {
+-	if (!(encoding in cache)) cache[encoding] = caller.fetch(`https://tiktoken.pages.dev/js/${encoding}.json`).then((res) => res.json()).then((data) => new Tiktoken(data)).catch((e) => {
+-		delete cache[encoding];
+-		throw e;
+-	});
+-	return await cache[encoding];
++	if (typeof encoding !== "string" || !Object.hasOwn(packaged, encoding)) throw new Error("Unsupported token encoding");
++	if (!cache.has(encoding)) cache.set(encoding, packaged[encoding]().then((data) => new Tiktoken(data.default)).catch((error) => {
++		cache.delete(encoding);
++		throw error;
++	}));
++	return await cache.get(encoding);
+ }
+diff --git a/dist/utils/tiktoken.cjs b/dist/utils/tiktoken.cjs
+--- a/dist/utils/tiktoken.cjs
++++ b/dist/utils/tiktoken.cjs
+@@ -3,3 +3,2 @@
+ let js_tiktoken_lite = require("js-tiktoken/lite");
+-const require_utils_async_caller = require("./async_caller.cjs");
+ // src/utils/tiktoken.ts
+@@ -9,10 +8,19 @@
+ });
+-const cache = {};
+-const caller = /* #__PURE__ */ new require_utils_async_caller.AsyncCaller({});
++// Use the exact, locked rank tables shipped with js-tiktoken. No secondary HTTP dependency.
++const packaged = Object.freeze({
++	gpt2: () => import("js-tiktoken/ranks/gpt2"),
++	r50k_base: () => import("js-tiktoken/ranks/r50k_base"),
++	p50k_base: () => import("js-tiktoken/ranks/p50k_base"),
++	p50k_edit: () => import("js-tiktoken/ranks/p50k_edit"),
++	cl100k_base: () => import("js-tiktoken/ranks/cl100k_base"),
++	o200k_base: () => import("js-tiktoken/ranks/o200k_base"),
++});
++const cache = new Map();
+ async function getEncoding(encoding) {
+-	if (!(encoding in cache)) cache[encoding] = caller.fetch(`https://tiktoken.pages.dev/js/${encoding}.json`).then((res) => res.json()).then((data) => new js_tiktoken_lite.Tiktoken(data)).catch((e) => {
+-		delete cache[encoding];
+-		throw e;
+-	});
+-	return await cache[encoding];
++	if (typeof encoding !== "string" || !Object.hasOwn(packaged, encoding)) throw new Error("Unsupported token encoding");
++	if (!cache.has(encoding)) cache.set(encoding, packaged[encoding]().then((data) => new js_tiktoken_lite.Tiktoken(data.default)).catch((error) => {
++		cache.delete(encoding);
++		throw error;
++	}));
++	return await cache.get(encoding);
+ }

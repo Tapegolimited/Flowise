@@ -49,10 +49,21 @@ export function readTobyContextBudgetConfig(inputs: Record<string, unknown> = {}
     return config
 }
 
+// Both Google transports support this subset. Require no ambient access to credentials.
+type BudgetClient = Partial<
+    Pick<GenerativeModel, 'tools' | 'toolConfig' | 'safetySettings' | 'systemInstruction' | 'cachedContent' | 'generationConfig'>
+> & {
+    readonly model: string
+    countTokens(
+        request: { generateContentRequest: GenerateContentRequest },
+        options: { timeout: number; signal: AbortSignal }
+    ): Promise<{ totalTokens: number }>
+}
+
 const defaultFields = ['generationConfig', 'safetySettings', 'tools', 'toolConfig', 'systemInstruction', 'cachedContent'] as const
 
 /** Mirror this SDK's final GenerateContentRequest, including defaults that are not on invocationParams. */
-function snapshotRequest(client: GenerativeModel, request: GenerateContentRequest): GenerateContentRequest {
+function snapshotRequest(client: BudgetClient, request: GenerateContentRequest): GenerateContentRequest {
     const effective = {
         generationConfig: client.generationConfig,
         safetySettings: client.safetySettings,
@@ -81,7 +92,7 @@ function snapshotRequest(client: GenerativeModel, request: GenerateContentReques
  * retry the count, or issue generation if counting cannot establish the configured budget.
  */
 export async function prepareTobyBudgetedRequest(
-    client: GenerativeModel,
+    client: BudgetClient,
     request: GenerateContentRequest,
     config?: TobyContextBudgetConfig,
     signal?: AbortSignal

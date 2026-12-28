@@ -183,6 +183,20 @@ describe('createOrUpdateSchedule', () => {
         )
     })
 
+    it('only stores a disabled fallback without a run time when asked to enable an invalid expression', async () => {
+        mockRepo.findOne.mockResolvedValue(null)
+        mockRepo.create.mockReturnValue(makeRecord())
+        await scheduleService.createOrUpdateSchedule({ ...baseInput, enabled: true, cronExpression: 'invalid' })
+        expect(mockRepo.create).toHaveBeenCalledWith(expect.objectContaining({ enabled: false, nextRunAt: undefined }))
+    })
+
+    it('disables a previously active schedule if a replacement cannot run', async () => {
+        mockRepo.findOne.mockResolvedValue(makeRecord({ enabled: true }))
+        mockRepo.merge.mockImplementationOnce((old, data) => ({ ...old, ...data }))
+        await scheduleService.createOrUpdateSchedule({ ...baseInput, cronExpression: 'invalid' })
+        expect(mockRepo.save).toHaveBeenCalledWith(expect.objectContaining({ enabled: false, nextRunAt: null }))
+    })
+
     it('respects explicit enabled=false even for a valid cron', async () => {
         mockRepo.findOne.mockResolvedValue(null)
         const saved = makeRecord({ enabled: false })

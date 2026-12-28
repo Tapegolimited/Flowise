@@ -11,8 +11,9 @@ import * as os from 'node:os'
 
 import { DirectoryLoader } from '@langchain/classic/document_loaders/fs/directory'
 import { JSONLoader } from '@langchain/classic/document_loaders/fs/json'
-import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf'
-import { DocxLoader } from '@langchain/community/document_loaders/fs/docx'
+import { PdfPathLoader, readPdfStream } from '../../../src/pdfSource'
+import { PdfError } from '../../../src/pdfLoader'
+import { DocxLoader } from '../../../src/docxLoader'
 import { TextLoader } from '@langchain/classic/document_loaders/fs/text'
 import { TextSplitter } from '@langchain/textsplitters'
 import { CSVLoader } from '../Csv/CsvLoader'
@@ -175,51 +176,41 @@ class S3_DocumentLoaders implements INode {
 
         const tempDir = fsDefault.mkdtempSync(path.join(os.tmpdir(), 's3fileloader-'))
 
+        const s3Client = new S3Client(s3Config)
+        const signal: AbortSignal | undefined = options.signal?.signal ?? options.signal
+        const sources = new Map<string, string>()
         try {
-            const s3Client = new S3Client(s3Config)
-
             const listObjectsOutput: ListObjectsV2Output = await s3Client.send(
                 new ListObjectsV2Command({
                     Bucket: bucketName,
                     Prefix: prefix
-                })
+                }),
+                { abortSignal: signal }
             )
 
-            const keys: string[] = (listObjectsOutput?.Contents ?? []).filter((item) => item.Key && item.ETag).map((item) => item.Key!)
-
-            await Promise.all(
-                keys.map(async (key) => {
-                    const filePath = getSafeFilePath(tempDir, key)
-                    try {
-                        const response = await s3Client.send(
-                            new GetObjectCommand({
-                                Bucket: bucketName,
-                                Key: key
-                            })
-                        )
-
-                        const objectData = await new Promise<Buffer>((resolve, reject) => {
-                            const chunks: Buffer[] = []
-
-                            if (response.Body instanceof Readable) {
-                                response.Body.on('data', (chunk: Buffer) => chunks.push(chunk))
-                                response.Body.on('end', () => resolve(Buffer.concat(chunks)))
-                                response.Body.on('error', reject)
-                            } else {
-                                reject(new Error('Response body is not a readable stream.'))
-                            }
-                        })
-
-                        // create the directory if it doesnt already exist
-                        fsDefault.mkdirSync(path.dirname(filePath), { recursive: true })
-
-                        // write the file to the directory
-                        fsDefault.writeFileSync(filePath, objectData)
-                    } catch (e: any) {
-                        throw new Error(`Failed to download file ${key} from S3 bucket ${bucketName}: ${e.message}`)
-                    }
-                })
-            )
+            const keys = (listObjectsOutput?.Contents ?? []).filter((item) => item.Key && item.ETag).map((item) => item.Key!)
+            const download = async (key: string) => {
+                const filePath = getSafeFilePath(tempDir, key)
+                if (sources.has(filePath)) throw new Error('Duplicate object path')
+                sources.set(filePath, 's3://' + bucketName + '/' + key)
+                const response = await s3Client.send(new GetObjectCommand({ Bucket: bucketName, Key: key }), { abortSignal: signal })
+                if (!(response.Body instanceof Readable)) throw new Error('Response body is not a readable stream.')
+                const chunks: Buffer[] = []
+                let objectData: Buffer
+                if (/\.pdf$/i.test(filePath)) {
+                    objectData = await readPdfStream(response.Body, response.ContentLength, signal)
+                } else {
+                    for await (const chunk of response.Body) chunks.push(chunk)
+                    objectData = Buffer.concat(chunks)
+                }
+                fsDefault.mkdirSync(path.dirname(filePath), { recursive: true })
+                fsDefault.writeFileSync(filePath, objectData, { flag: 'wx', mode: 0o600 })
+            }
+            // Wait for every pending writer before cleanup, even if one item failed.
+            for (let i = 0; i < keys.length; i += 4) {
+                const batch = await Promise.allSettled(keys.slice(i, i + 4).map(download))
+                for (const result of batch) if (result.status === 'rejected') throw result.reason
+            }
 
             const loader = new DirectoryLoader(
                 tempDir,
@@ -234,12 +225,7 @@ class S3_DocumentLoaders implements INode {
                     '.docx': (path) => new DocxLoader(path),
                     '.ppt': (path) => new PowerpointLoader(path),
                     '.pptx': (path) => new PowerpointLoader(path),
-                    '.pdf': (path) =>
-                        new PDFLoader(path, {
-                            splitPages: pdfUsage !== 'perFile',
-                            // @ts-ignore
-                            pdfjs: () => import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js')
-                        }),
+                    '.pdf': (file) => new PdfPathLoader(file, { usage: pdfUsage, signal, sourceRef: sources.get(file) }),
                     '.aspx': (path) => new TextLoader(path),
                     '.asp': (path) => new TextLoader(path),
                     '.cpp': (path) => new TextLoader(path), // C++
@@ -284,8 +270,11 @@ class S3_DocumentLoaders implements INode {
 
             return handleDocumentLoaderOutput(docs, output)
         } catch (e: any) {
+            if (e instanceof PdfError) throw e
+            if (signal?.aborted) throw new PdfError('ABORTED')
             throw new Error(`Failed to load data from bucket ${bucketName}: ${e.message}`)
         } finally {
+            s3Client.destroy()
             // remove the temp directory before returning docs
             fsDefault.rmSync(tempDir, { recursive: true })
         }

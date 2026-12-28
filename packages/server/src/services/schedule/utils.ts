@@ -24,6 +24,11 @@ export const validateCronExpression = (
         return { valid: false, error: 'Cron expression must be a non-empty string' }
     }
 
+    // Bound work before splitting a saved or submitted expression. A full
+    // enumeration of valid minutes or seconds needs at most 60 entries.
+    if (expression.length > 1024 || typeof timezone !== 'string' || timezone.length > 64) {
+        return { valid: false, error: 'Schedule expression or timezone is too long' }
+    }
     const trimmed = expression.trim()
     const fields = trimmed.split(/\s+/)
 
@@ -61,7 +66,7 @@ export const validateCronExpression = (
     // When `allowL` is true, also accepts the standalone `L` token (used for the day-of-month field to mean "last day of month").
     const validateCronField = (field: string, min: number, max: number, allowL: boolean = false): boolean => {
         const parts = field.split(',')
-        if (parts.some((p) => p === '')) return false // catches leading/trailing/consecutive commas
+        if (parts.length > 64 || parts.some((p) => p === '')) return false // catches leading/trailing/consecutive commas
 
         for (const part of parts) {
             if (allowL && part === 'L') continue

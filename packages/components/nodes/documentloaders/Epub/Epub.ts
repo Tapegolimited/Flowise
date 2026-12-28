@@ -6,6 +6,8 @@ import { EPubLoader } from '@langchain/community/document_loaders/fs/epub'
 
 import * as fs from 'fs'
 import * as path from 'path'
+import { tmpdir } from 'node:os'
+import { randomUUID } from 'node:crypto'
 class Epub_DocumentLoaders implements INode {
     label: string
     name: string
@@ -109,8 +111,7 @@ class Epub_DocumentLoaders implements INode {
         let docs: IDocument[] = []
         let files: string[] = []
 
-        const tempDir = path.join(process.cwd(), 'temp_epub_files')
-        fs.mkdirSync(tempDir, { recursive: true })
+        const tempDir = fs.mkdtempSync(path.join(tmpdir(), 'flowise-epub-'))
 
         try {
             if (epubFileBase64.startsWith('FILE-STORAGE::')) {
@@ -123,8 +124,8 @@ class Epub_DocumentLoaders implements INode {
                 for (const file of files) {
                     if (!file) continue
                     const fileData = await getFileFromStorage(file, orgId, chatflowid)
-                    const tempFilePath = path.join(tempDir, `${Date.now()}_${file}`)
-                    fs.writeFileSync(tempFilePath, fileData)
+                    const tempFilePath = path.join(tempDir, randomUUID() + '.epub')
+                    fs.writeFileSync(tempFilePath, fileData, { mode: 0o600, flag: 'wx' })
                     await this.extractDocs(usage, tempFilePath, textSplitter, docs)
                 }
             } else {
@@ -135,8 +136,8 @@ class Epub_DocumentLoaders implements INode {
                     const splitDataURI = file.split(',')
                     splitDataURI.pop()
                     const fileBuffer = Buffer.from(splitDataURI.pop() || '', 'base64')
-                    const tempFilePath = path.join(tempDir, `${Date.now()}_epub_file.epub`)
-                    fs.writeFileSync(tempFilePath, fileBuffer)
+                    const tempFilePath = path.join(tempDir, randomUUID() + '.epub')
+                    fs.writeFileSync(tempFilePath, fileBuffer, { mode: 0o600, flag: 'wx' })
                     await this.extractDocs(usage, tempFilePath, textSplitter, docs)
                 }
             }

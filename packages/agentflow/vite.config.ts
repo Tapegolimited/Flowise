@@ -21,9 +21,12 @@ export default defineConfig(({ mode }) => {
             }
         },
         build: {
+            // Preserve the original browser floor across the Vite major upgrade.
+            target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
             lib: {
                 entry: resolve(__dirname, 'src/index.ts'),
                 name: 'FlowiseAgentflow',
+                cssFileName: 'flowise',
                 formats: ['es', 'umd'],
                 fileName: (format) => `index.${format === 'es' ? 'js' : 'umd.js'}`
             },

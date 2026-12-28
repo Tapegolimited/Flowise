@@ -69,17 +69,17 @@ export function withDeduplication(
         return entry.response
     }
 
-    function deduplicatedGet<T = unknown, R = AxiosResponse<T>, D = unknown>(url: string, config?: AxiosRequestConfig<D>): Promise<R> {
+    function deduplicatedGet<T = unknown, D = unknown>(url: string, config?: AxiosRequestConfig<D>): Promise<AxiosResponse<T, D>> {
         const key = buildCacheKey('get', url, config?.params)
 
         const cached = getCached(key)
-        if (cached) return Promise.resolve(cached as R)
+        if (cached) return Promise.resolve(cached as AxiosResponse<T, D>)
 
         const existing = inFlight.get(key)
-        if (existing) return existing as Promise<R>
+        if (existing) return existing as Promise<AxiosResponse<T, D>>
 
         const promise = client
-            .get<T, R, D>(url, config)
+            .get<T, AxiosResponse<T, D>, D>(url, config)
             .then((response) => {
                 cache.set(key, { response: response as AxiosResponse, expiresAt: Date.now() + getCacheTtlMs })
                 return response
@@ -90,25 +90,25 @@ export function withDeduplication(
         return promise
     }
 
-    function deduplicatedPost<T = unknown, R = AxiosResponse<T>, D = unknown>(
+    function deduplicatedPost<T = unknown, D = unknown>(
         url: string,
         data?: D,
         config?: AxiosRequestConfig<D>
-    ): Promise<R> {
+    ): Promise<AxiosResponse<T, D>> {
         if (!isCacheable('post', url)) {
-            return client.post<T, R, D>(url, data, config)
+            return client.post<T, AxiosResponse<T, D>, D>(url, data, config)
         }
 
         const key = buildCacheKey('post', url, data)
 
         const cached = getCached(key)
-        if (cached) return Promise.resolve(cached as R)
+        if (cached) return Promise.resolve(cached as AxiosResponse<T, D>)
 
         const existing = inFlight.get(key)
-        if (existing) return existing as Promise<R>
+        if (existing) return existing as Promise<AxiosResponse<T, D>>
 
         const promise = client
-            .post<T, R, D>(url, data, config)
+            .post<T, AxiosResponse<T, D>, D>(url, data, config)
             .then((response) => {
                 cache.set(key, { response: response as AxiosResponse, expiresAt: Date.now() + loadMethodCacheTtlMs })
                 return response

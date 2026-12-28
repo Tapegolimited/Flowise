@@ -1,11 +1,12 @@
+import { singleAttemptModel } from '../../../src/modelTransport'
 import { observeChatModel } from '../../../src/posthogAi'
-import { HarmBlockThreshold, HarmCategory } from '@google/generative-ai'
+import { HarmBlockThreshold, HarmCategory } from '@google/genai'
 import type { SafetySetting } from '@google/generative-ai'
 import { BaseCache } from '@langchain/core/caches'
 import { ICommonObject, IMultiModalOption, INode, INodeData, INodeOptionsValue, INodeParams } from '../../../src/Interface'
 import { getBaseClasses, getCredentialData, getCredentialParam } from '../../../src/utils'
 import { getModels, MODEL_TYPE } from '../../../src/modelLoader'
-import { GoogleGenerativeAIChatInput } from '@langchain/google-genai'
+import type { GoogleGenerativeAIChatInput } from './NativeGemini'
 import { ChatGoogleGenerativeAI } from './FlowiseChatGoogleGenerativeAI'
 import { checkDenyList } from '../../../src/httpSecurity'
 import { readTobyContextBudgetConfig } from './TobyContextBudget'
@@ -30,7 +31,12 @@ class GoogleGenerativeAI_ChatModels implements INode {
         this.icon = 'GoogleGemini.svg'
         this.category = 'Chat Models'
         this.description = 'Wrapper around Google Gemini large language models that use the Chat endpoint'
-        this.baseClasses = [this.type, ...getBaseClasses(ChatGoogleGenerativeAI)]
+        this.baseClasses = [
+            this.type,
+            ...getBaseClasses(ChatGoogleGenerativeAI)
+                .filter((x: string) => x !== 'BaseChatGoogle')
+                .map((x: string) => (x === 'ChatGoogle' ? 'ChatGoogleGenerativeAI' : x))
+        ]
         this.credential = {
             label: 'Connect Credential',
             name: 'credential',
@@ -340,12 +346,12 @@ class GoogleGenerativeAI_ChatModels implements INode {
                     const validSettings = parsedSafetySettings
                         .filter((setting: any) => setting.harmCategory && setting.harmBlockThreshold)
                         .map((setting: any) => ({
-                            category: setting.harmCategory as HarmCategory,
-                            threshold: setting.harmBlockThreshold as HarmBlockThreshold
+                            category: setting.harmCategory as SafetySetting['category'],
+                            threshold: setting.harmBlockThreshold as SafetySetting['threshold']
                         }))
 
                     // Remove duplicates by keeping only the first occurrence of each harm category
-                    const seenCategories = new Set<HarmCategory>()
+                    const seenCategories = new Set<SafetySetting['category']>()
                     safetySettings = validSettings.filter((setting) => {
                         if (seenCategories.has(setting.category)) {
                             return false
@@ -366,6 +372,7 @@ class GoogleGenerativeAI_ChatModels implements INode {
             }
         }
 
+        if (singleAttemptModel(customModelName || modelName)) obj.maxRetries = 0
         const model = new ChatGoogleGenerativeAI(nodeData.id, obj, tobyContextBudget)
         observeChatModel(model, 'google', modelName)
         model.setMultiModalOption(multiModalOption)

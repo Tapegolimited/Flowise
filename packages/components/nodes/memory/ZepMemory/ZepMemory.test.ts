@@ -47,7 +47,7 @@ async function memoryFixture(withSummary = true): Promise<any> {
 }
 
 const syntheticResponse = {
-    candidates: [{ content: { role: 'model', parts: [{ text: 'Synthetic tutor answer.' }] } }],
+    candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: 'Synthetic tutor answer.' }] } }],
     usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 4, totalTokenCount: 24 }
 }
 

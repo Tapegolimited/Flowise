@@ -1,7 +1,7 @@
 import { FollowUpPromptConfig, FollowUpPromptProvider, ICommonObject } from './Interface'
 import { getCredentialData } from './utils'
 import { ChatAnthropic } from '@langchain/anthropic'
-import { ChatGoogleGenerativeAI } from '@langchain/google-genai'
+import { ChatGoogleGenerativeAI } from '../nodes/chatmodels/ChatGoogleGenerativeAI/FlowiseChatGoogleGenerativeAI'
 import { ChatMistralAI } from '@langchain/mistralai'
 import { ChatOpenAI, AzureChatOpenAI } from '@langchain/openai'
 import { z } from 'zod/v3'
@@ -77,7 +77,7 @@ export const generateFollowUpPrompts = async (
                 return structuredResponse as FollowUpPromptResult
             }
             case FollowUpPromptProvider.GOOGLE_GENAI: {
-                const model = new ChatGoogleGenerativeAI({
+                const model = new ChatGoogleGenerativeAI('followUpPrompts', {
                     apiKey: credentialData.googleGenerativeAPIKey,
                     model: providerConfig.modelName,
                     temperature: parseFloat(`${providerConfig.temperature}`)

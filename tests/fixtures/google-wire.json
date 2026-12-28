@@ -1,0 +1,314 @@
+{
+    "metadata": {
+        "name": "chatGoogleGenerativeAI",
+        "type": "ChatGoogleGenerativeAI",
+        "version": 3.2,
+        "baseClasses": ["ChatGoogleGenerativeAI", "ChatGoogleGenerativeAI", "BaseChatModel", "BaseLanguageModel", "Runnable"],
+        "inputs": "5ff4cf950731e8c8c898b010a5f485013cc5b744f0d5100edc3ef87bbe8a4801"
+    },
+    "record": [
+        {
+            "i": 0,
+            "mode": "text",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:generateContent"],
+            "request": "33e3318335379f340f235b6d26abd0bcd659839fc920ebc9468385b20f5b67c9",
+            "output": "b6d8afad64b1a70b493dfef96428d38582f998ef44413d70f9bc706b393f4191",
+            "rejected": false
+        },
+        {
+            "i": 1,
+            "mode": "text",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"],
+            "request": "eb89007d7cf2f1a07a1781eaab43f5540d977da6c545ece8febf98badd672a9e",
+            "output": "86367c4dbc89bffd0f5d29bd6d490b87862d9d7f26ab433aa96fd85dca31ea29",
+            "rejected": false
+        },
+        {
+            "i": 2,
+            "mode": "image",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:generateContent"],
+            "request": "9c0727ca04ab33bb1386810caf318354683b7d2c6c8e38f07bf2ec314f70d365",
+            "output": "f7ed7349077a55736670a382a61b7dbf572e8fd0426a3af338848546d5afac96",
+            "rejected": false
+        },
+        {
+            "i": 3,
+            "mode": "image",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"],
+            "request": "3462cb11d49bc80cfcd0592d351545d62eedab438fe1dbb530b04fae17bd5599",
+            "output": "f29bf39cf7791424561ea9b5433fc061af1b3728fd8ad389cf935e47d3e5ea6f",
+            "rejected": false
+        },
+        {
+            "i": 4,
+            "mode": "tool",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:generateContent"],
+            "request": "82f801380e4fad4409587da6280ceec95499e86d2397b8918c0751f27c98f3b2",
+            "output": "2af2ead4a80bd046e41858ec4f97f2369155ab06793ff3eb57c0f29960216caa",
+            "rejected": false
+        },
+        {
+            "i": 5,
+            "mode": "tool",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"],
+            "request": "e11e61ec5e25e6afca09848c856ce534f46e39b46002613ea0feeeaf753a7555",
+            "output": "2af2ead4a80bd046e41858ec4f97f2369155ab06793ff3eb57c0f29960216caa",
+            "rejected": false
+        },
+        {
+            "i": 6,
+            "mode": "scratchpad",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:generateContent"],
+            "request": "1271f296a9df10d3d1715edf28fa1c7ea40f3eb4f6f36b9e558aee9a89e2780c",
+            "output": "0c746fbca6823736d013299596720b00517121854d7753475722c8d421d3de9e",
+            "rejected": false
+        },
+        {
+            "i": 7,
+            "mode": "scratchpad",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"],
+            "request": "f1cd6fa4c920d4e51941ee79270f286d86dc958cfc070a057a28b48de716ef16",
+            "output": "58d9c14d87a76e9066edfff98f785d64f14a184c0742f30ddc4892263d13f6d0",
+            "rejected": false
+        },
+        {
+            "i": 8,
+            "mode": "thinking",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:generateContent"],
+            "request": "163d7c2bdb5d82a9f8b766e771a509e992a9d0418387a1a2cf8c971b91b16da8",
+            "output": "f74add2b1e7ec3f6d2476380b84b28c5d122f39deaace9de0bf603815a832c5b",
+            "rejected": false
+        },
+        {
+            "i": 9,
+            "mode": "thinking",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"],
+            "request": "122e288bca9f82f0fafc9e8ebcc2ef0d4d2244194996c79979be91778351a2b2",
+            "output": "fe7c77c15a09a3b98b3b849b05c7a3e75d42f66d244ba92aca32a961f30839a6",
+            "rejected": false
+        },
+        {
+            "i": 10,
+            "mode": "schema",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:generateContent"],
+            "request": "2b47a385999549a33a109b492ca49b05514ceac96958d52727c569fa8ebd6130",
+            "output": "22d2c8a945371f80c818ea38c3d10908e166caef947e8ddbd21040c1a8841124",
+            "rejected": false
+        },
+        {
+            "i": 11,
+            "mode": "schema",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"],
+            "request": "a0ebefdbba6260d3ca5de9d9cf3c5f698c41a84dd81688a655669b5c4c3f8b1d",
+            "output": "22d2c8a945371f80c818ea38c3d10908e166caef947e8ddbd21040c1a8841124",
+            "rejected": false
+        },
+        {
+            "i": 12,
+            "mode": "stop",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:generateContent"],
+            "request": "a4ecc4fa03512d5a6ca49dc8e34cdd4f33de7ffda245348eaf457cc33a0b8df4",
+            "output": "40ed9c8d52c44ac8be2d13d008df5f2bbde45e6a0108c673614b5e307d142772",
+            "rejected": false
+        },
+        {
+            "i": 13,
+            "mode": "stop",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"],
+            "request": "167eaac0bb52a77be8f7081301a61ab3fd18af62a1e34d195be7d2a5f4f5f652",
+            "output": "92935969dd55a6b81cb0cb4e3667d63989266151c5b2223947dae5bf9f2244ef",
+            "rejected": false
+        },
+        {
+            "i": 14,
+            "mode": "inline",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:generateContent"],
+            "request": "53097086070a623742069e3a769f043570532c937de3112f569357e17a39bb27",
+            "output": "355240c987959ad712a1f2f40f16a32cd70270de2720cd390deda1bd5ed97b71",
+            "rejected": false
+        },
+        {
+            "i": 15,
+            "mode": "inline",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"],
+            "request": "131d0b18e562f8cd703b0b6a82c321d09d3e2cb9076b1ad89f94b437bc92a923",
+            "output": "355240c987959ad712a1f2f40f16a32cd70270de2720cd390deda1bd5ed97b71",
+            "rejected": false
+        },
+        {
+            "i": 16,
+            "mode": "blocked",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:generateContent"],
+            "request": "e67e8b45298dfdf7bbc25a94294b14955d4e74b806722e2987b28e8d7a68da56",
+            "output": "0987363cfe19e808dc6e30a2210175448cf752443f600b1c24b3b878c77d7fb1",
+            "rejected": false
+        },
+        {
+            "i": 17,
+            "mode": "blocked",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"],
+            "request": "6342e546464cbacc427d75f2d81469d1f2669a9087faf6128dac2c47ef2ee07d",
+            "output": "0987363cfe19e808dc6e30a2210175448cf752443f600b1c24b3b878c77d7fb1",
+            "rejected": false
+        },
+        {
+            "i": 18,
+            "mode": "overflow",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens"],
+            "request": "84e063feb37b99aa31912d4e0a9d2ee3ceb28d504fe14c29f32902abb92c7fd5",
+            "output": "0987363cfe19e808dc6e30a2210175448cf752443f600b1c24b3b878c77d7fb1",
+            "rejected": true
+        },
+        {
+            "i": 19,
+            "mode": "overflow",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens"],
+            "request": "6c81172b31bb92dbc712ee190d394542707913cf4bc435339f6861d8b62ce692",
+            "output": "0987363cfe19e808dc6e30a2210175448cf752443f600b1c24b3b878c77d7fb1",
+            "rejected": true
+        },
+        {
+            "i": 20,
+            "mode": "cancel",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": [],
+            "request": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "output": "0987363cfe19e808dc6e30a2210175448cf752443f600b1c24b3b878c77d7fb1",
+            "rejected": true
+        },
+        {
+            "i": 21,
+            "mode": "cancel",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": [],
+            "request": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "output": "0987363cfe19e808dc6e30a2210175448cf752443f600b1c24b3b878c77d7fb1",
+            "rejected": true
+        },
+        {
+            "i": 22,
+            "mode": "malformed_count",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens"],
+            "request": "29f79016d0a70ffa6a9c74f749320ad06bc8f24a15df5adf998d6f46f3046cbe",
+            "output": "0987363cfe19e808dc6e30a2210175448cf752443f600b1c24b3b878c77d7fb1",
+            "rejected": true
+        },
+        {
+            "i": 23,
+            "mode": "malformed_count",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens"],
+            "request": "744a352f37f8a391d53f2488aed3a975194c603fb332066887e7982f390dc838",
+            "output": "0987363cfe19e808dc6e30a2210175448cf752443f600b1c24b3b878c77d7fb1",
+            "rejected": true
+        },
+        {
+            "i": 24,
+            "mode": "no_budget",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:generateContent"],
+            "request": "342aab943a1a289a7bbda4fe184dd2466ef5c8cd027ac709d999afe1b385d84a",
+            "output": "d513f0ad645e300192ab7a31cb7649f32e0d22b228be10682cc5ac1938d2cbae",
+            "rejected": false
+        },
+        {
+            "i": 25,
+            "mode": "no_budget",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"],
+            "request": "e206464699297243b62ef35e3f583a2b67a8cc9d4093766108a67b7453b94a1e",
+            "output": "62326a35fd2809849c9aff6fa4862125395a4747de0774d4e8daa7e9eda9eaf1",
+            "rejected": false
+        },
+        {
+            "i": 26,
+            "mode": "tool_choice",
+            "streaming": false,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:generateContent"],
+            "request": "ed3a38e9bb6f95d65fff64217a49b8f542b780d462349624dcfd65c335a1fa7a",
+            "output": "2b660074bb28cbf78d58bf888f8189c47fd8aac1b5d81ea80a1160c11d5908a8",
+            "rejected": false
+        },
+        {
+            "i": 27,
+            "mode": "tool_choice",
+            "streaming": true,
+            "model": "gemini-2.5-flash",
+            "methods": ["/v1beta/models/gemini-2.5-flash:countTokens", "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse"],
+            "request": "a36c932bdc4c5ea529c3ea2e70edb1244f14b91ff0d15f2230cc3ed5b7516c6c",
+            "output": "d9068c12c9edccbd7be49cb38f4c2312f154d76e6529123f139cbe1baefeac40",
+            "rejected": false
+        },
+        {
+            "i": 28,
+            "mode": "custom",
+            "streaming": false,
+            "model": "gemini-3.5-flash-lite",
+            "methods": ["/v1beta/models/gemini-3.5-flash-lite:countTokens", "/v1beta/models/gemini-3.5-flash-lite:generateContent"],
+            "request": "a71cce82284db26f04b02fc2658f6c19ec15cc06e8c0fb6547642a2fd9d5718d",
+            "output": "640b6a15f47a4b1eeb958d0aaec653a16da55c5fed78dd413874d37b493da82d",
+            "rejected": false
+        },
+        {
+            "i": 29,
+            "mode": "custom",
+            "streaming": true,
+            "model": "gemini-3.5-flash-lite",
+            "methods": [
+                "/v1beta/models/gemini-3.5-flash-lite:countTokens",
+                "/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse"
+            ],
+            "request": "2726d55caf24b2f2432dbfc6da9946dae5f4c45a300ea96c230117afbfc297ea",
+            "output": "467a32fd110452cae85124a8ce1a9bb78d9d403f6e5a879a950a9b04cecd8f6a",
+            "rejected": false
+        }
+    ]
+}

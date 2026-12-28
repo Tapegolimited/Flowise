@@ -734,7 +734,9 @@ const executePrediction = async ({
         const finalQuestion = uploadedFilesContent ? `${uploadedFilesContent}\n\n${incomingInput.question}` : incomingInput.question
 
         /*** Prepare run params ***/
+        const guardedSignal = process.env.FLOWISE_ORIGIN_POLICY_FILE === undefined ? undefined : signal?.signal
         const runParams = {
+            ...(guardedSignal && { guardedSignal }),
             orgId,
             workspaceId,
             subscriptionId,
@@ -755,7 +757,9 @@ const executePrediction = async ({
         }
 
         /*** Run the ending node ***/
+        guardedSignal?.throwIfAborted()
         let result = await endingNodeInstance.run(endingNodeData, finalQuestion, runParams)
+        guardedSignal?.throwIfAborted()
 
         result = typeof result === 'string' ? { text: result } : result
 
@@ -957,7 +961,12 @@ const checkIfStreamValid = async (
  * @param {Request} req
  * @param {boolean} isInternal
  */
-export const utilBuildChatflow = async (req: Request, isInternal: boolean = false, chatType?: ChatType): Promise<any> => {
+export const utilBuildChatflow = async (
+    req: Request,
+    isInternal: boolean = false,
+    chatType?: ChatType,
+    startStream?: () => void
+): Promise<any> => {
     const appServer = getRunningExpressApp()
 
     const chatflowid = req.params.id
@@ -994,10 +1003,30 @@ export const utilBuildChatflow = async (req: Request, isInternal: boolean = fals
     }
 
     let organizationId = ''
+    // Authenticate before committing SSE headers or touching another call's
+    // stream or abort controller. Native streaming is indexed by chat alone.
+    let clientSignal: AbortSignal | undefined
+    const guarded = !isInternal && process.env.FLOWISE_ORIGIN_POLICY_FILE !== undefined
+    if (guarded) {
+        if (
+            req.get('x-flowise-workspace') !== chatflow.workspaceId ||
+            req.get('x-flowise-graph') !== chatflow.id ||
+            !chatflow.apikeyid ||
+            !(await validateFlowAPIKey(req, chatflow))
+        ) {
+            throw new InternalFlowiseError(StatusCodes.UNAUTHORIZED, 'Unauthorized')
+        }
+        if (activeGuardedChats.has(chatId)) throw new InternalFlowiseError(StatusCodes.CONFLICT, 'Chat already active')
+        activeGuardedChats.add(chatId)
+    }
 
     try {
+        if (guarded) {
+            if (req.res?.destroyed) throw new Error('Request cancelled')
+            startStream?.()
+        }
         // Validate API Key if its external API request
-        if (!isInternal) {
+        if (!isInternal && !guarded) {
             const isKeyValidated = await validateFlowAPIKey(req, chatflow)
             if (!isKeyValidated) {
                 throw new InternalFlowiseError(StatusCodes.UNAUTHORIZED, `Unauthorized`)
@@ -1072,7 +1101,16 @@ export const utilBuildChatflow = async (req: Request, isInternal: boolean = fals
             appServer.abortControllerPool.add(abortControllerId, signal)
             executeData.signal = signal
 
-            const result = await executeFlow(executeData)
+            if (guarded) clientSignal = signal.signal
+            const cancel = () => signal.abort()
+            if (guarded) req.res?.once('close', cancel)
+            let result
+            try {
+                if (guarded && req.res?.destroyed) throw new Error('Request cancelled')
+                result = await executeFlow(executeData)
+            } finally {
+                if (guarded) req.res?.off('close', cancel)
+            }
 
             appServer.abortControllerPool.remove(abortControllerId)
             await updatePredictionsUsage(orgId, subscriptionId, workspaceId, appServer.usageCacheManager)
@@ -1080,7 +1118,12 @@ export const utilBuildChatflow = async (req: Request, isInternal: boolean = fals
             return result
         }
     } catch (e) {
-        logger.error(`[server]:${organizationId}/${chatflow.id}/${chatId} Error:`, e)
+        if (clientSignal?.aborted) {
+            appServer.abortControllerPool.remove(abortControllerId)
+            throw new InternalFlowiseError(499, 'Request cancelled')
+        }
+        if (guarded) logger.error('[server]: Guarded prediction failed')
+        else logger.error(`[server]:${organizationId}/${chatflow.id}/${chatId} Error:`, e)
         appServer.abortControllerPool.remove(`${chatflow.id}_${chatId}`)
         incrementFailedMetricCounter(appServer.metricsProvider, isInternal, isAgentFlow)
         if (e instanceof InternalFlowiseError && e.statusCode === StatusCodes.UNAUTHORIZED) {
@@ -1088,8 +1131,11 @@ export const utilBuildChatflow = async (req: Request, isInternal: boolean = fals
         } else {
             throw new InternalFlowiseError(StatusCodes.INTERNAL_SERVER_ERROR, getErrorMessage(e))
         }
+    } finally {
+        if (guarded) activeGuardedChats.delete(chatId)
     }
 }
+const activeGuardedChats = new Set<string>()
 
 /**
  * Increment success metric counter

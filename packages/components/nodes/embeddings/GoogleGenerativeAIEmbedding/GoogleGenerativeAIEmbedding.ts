@@ -1,25 +1,68 @@
 import { ICommonObject, INode, INodeData, INodeOptionsValue, INodeParams } from '../../../src/Interface'
 import { getBaseClasses, getCredentialData, getCredentialParam } from '../../../src/utils'
-import { GoogleGenerativeAIEmbeddings, GoogleGenerativeAIEmbeddingsParams } from '@langchain/google-genai'
-import { TaskType } from '@google/generative-ai'
+import { GoogleGenAI } from '@google/genai'
+import { Embeddings } from '@langchain/core/embeddings'
 import { MODEL_TYPE, getModels } from '../../../src/modelLoader'
 
-class GoogleGenerativeAIEmbeddingsWithStripNewLines extends GoogleGenerativeAIEmbeddings {
-    stripNewLines: boolean
+const taskTypes = ['TASK_TYPE_UNSPECIFIED', 'RETRIEVAL_QUERY', 'RETRIEVAL_DOCUMENT', 'SEMANTIC_SIMILARITY', 'CLASSIFICATION', 'CLUSTERING']
 
-    constructor(params: GoogleGenerativeAIEmbeddingsParams & { stripNewLines?: boolean }) {
-        super(params)
-        this.stripNewLines = params.stripNewLines ?? false
-    }
+class GoogleGenerativeAIEmbeddings extends Embeddings {
+    readonly #sdk: GoogleGenAI
+    readonly model: string
+    readonly modelName: string
+    readonly taskType: string
+    readonly stripNewLines: boolean
 
-    async embedDocuments(texts: string[]): Promise<number[][]> {
-        const processedTexts = this.stripNewLines ? texts.map((text) => text.replace(/\n/g, ' ')) : texts
-        return super.embedDocuments(processedTexts)
+    constructor(apiKey: string, modelName: string, taskType: string, stripNewLines: boolean) {
+        super({ maxConcurrency: 2, maxRetries: 0 })
+        const key = apiKey ?? process.env.GOOGLE_API_KEY
+        if (!key) throw new Error('A Google API key is required')
+        this.modelName = this.model = modelName?.replace(/^models\//, '') ?? 'embedding-001'
+        this.taskType = taskTypes.includes(taskType) ? taskType : 'TASK_TYPE_UNSPECIFIED'
+        this.stripNewLines = stripNewLines ?? false
+        this.#sdk = new GoogleGenAI({ apiKey: key, vertexai: false, httpOptions: { apiVersion: 'v1beta', retryOptions: { attempts: 1 } } })
     }
 
     async embedQuery(text: string): Promise<number[]> {
-        const processedText = this.stripNewLines ? text.replace(/\n/g, ' ') : text
-        return super.embedQuery(processedText)
+        const [vector] = await this.embedDocuments([text])
+        return vector
+    }
+
+    async embedDocuments(texts: string[]): Promise<number[][]> {
+        const vectors: number[][] = []
+        for (let start = 0; start < texts.length; start += 100) {
+            const contents = texts
+                .slice(start, start + 100)
+                .map((text) => ({ role: 'user', parts: [{ text: this.stripNewLines ? text.replace(/\n/g, ' ') : text }] }))
+            let batch
+            try {
+                const result = await this.caller.call(() =>
+                    this.#sdk.models.embedContent({
+                        model: this.model,
+                        contents,
+                        config: { taskType: this.taskType }
+                    })
+                )
+                batch = result.embeddings
+            } catch {
+                throw new Error('Google embedding request failed')
+            }
+            // Keep inputs and vectors aligned. Never pass placeholders to an index after a failed batch.
+            if (!Array.isArray(batch) || batch.length !== contents.length) throw new Error('Google embedding response invalid')
+            for (const embedding of batch) {
+                const values = embedding?.values
+                if (
+                    !Array.isArray(values) ||
+                    values.length === 0 ||
+                    (vectors.length && vectors[0].length !== values.length) ||
+                    !values.every(Number.isFinite)
+                ) {
+                    throw new Error('Google embedding response invalid')
+                }
+                vectors.push(values)
+            }
+        }
+        return vectors
     }
 }
 
@@ -43,7 +86,7 @@ class GoogleGenerativeAIEmbedding_Embeddings implements INode {
         this.icon = 'GoogleGemini.svg'
         this.category = 'Embeddings'
         this.description = 'Google Generative API to generate embeddings for a given text'
-        this.baseClasses = [this.type, ...getBaseClasses(GoogleGenerativeAIEmbeddingsWithStripNewLines)]
+        this.baseClasses = [this.type, GoogleGenerativeAIEmbeddings.name, ...getBaseClasses(GoogleGenerativeAIEmbeddings)]
         this.credential = {
             label: 'Connect Credential',
             name: 'credential',
@@ -65,14 +108,7 @@ class GoogleGenerativeAIEmbedding_Embeddings implements INode {
                 name: 'tasktype',
                 type: 'options',
                 description: 'Type of task for which the embedding will be used',
-                options: [
-                    { label: 'TASK_TYPE_UNSPECIFIED', name: 'TASK_TYPE_UNSPECIFIED' },
-                    { label: 'RETRIEVAL_QUERY', name: 'RETRIEVAL_QUERY' },
-                    { label: 'RETRIEVAL_DOCUMENT', name: 'RETRIEVAL_DOCUMENT' },
-                    { label: 'SEMANTIC_SIMILARITY', name: 'SEMANTIC_SIMILARITY' },
-                    { label: 'CLASSIFICATION', name: 'CLASSIFICATION' },
-                    { label: 'CLUSTERING', name: 'CLUSTERING' }
-                ],
+                options: taskTypes.map((name) => ({ name, label: name })),
                 default: 'TASK_TYPE_UNSPECIFIED'
             },
             {
@@ -100,36 +136,7 @@ class GoogleGenerativeAIEmbedding_Embeddings implements INode {
         const apiKey = getCredentialParam('googleGenerativeAPIKey', credentialData, nodeData)
         const stripNewLines = nodeData.inputs?.stripNewLines as boolean
 
-        let taskType: TaskType
-        switch (nodeData.inputs?.tasktype as string) {
-            case 'RETRIEVAL_QUERY':
-                taskType = TaskType.RETRIEVAL_QUERY
-                break
-            case 'RETRIEVAL_DOCUMENT':
-                taskType = TaskType.RETRIEVAL_DOCUMENT
-                break
-            case 'SEMANTIC_SIMILARITY':
-                taskType = TaskType.SEMANTIC_SIMILARITY
-                break
-            case 'CLASSIFICATION':
-                taskType = TaskType.CLASSIFICATION
-                break
-            case 'CLUSTERING':
-                taskType = TaskType.CLUSTERING
-                break
-            default:
-                taskType = TaskType.TASK_TYPE_UNSPECIFIED
-                break
-        }
-        const obj: GoogleGenerativeAIEmbeddingsParams & { stripNewLines?: boolean } = {
-            apiKey: apiKey,
-            modelName: modelName,
-            taskType: taskType,
-            stripNewLines
-        }
-
-        const model = new GoogleGenerativeAIEmbeddingsWithStripNewLines(obj)
-        return model
+        return new GoogleGenerativeAIEmbeddings(apiKey, modelName, nodeData.inputs?.tasktype as string, stripNewLines)
     }
 }
 

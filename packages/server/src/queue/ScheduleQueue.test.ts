@@ -43,6 +43,7 @@ jest.mock('../UsageCacheManager', () => ({ UsageCacheManager: class UsageCacheMa
 // ─── Imports (after mocks) ────────────────────────────────────────────────────
 
 import { ScheduleQueue } from './ScheduleQueue'
+import { workerConcurrency } from './BaseQueue'
 import { executeScheduleJob } from '../schedule/ScheduleExecutor'
 import { RedisEventPublisher } from './RedisEventPublisher'
 
@@ -186,6 +187,13 @@ describe('processJob', () => {
 // ─── upsertJobScheduler ───────────────────────────────────────────────────────
 
 describe('upsertJobScheduler', () => {
+    it('retires a stale scheduler before passing an over-limit record to any parser', async () => {
+        const q = makeQueue()
+        await q.upsertJobScheduler(makeRecord({ cronExpression: ' '.repeat(1025) + '0 9 * * *' }) as any)
+        expect(mockBullQueue.removeJobScheduler).toHaveBeenCalledWith('schedule:rec-1')
+        expect(mockBullQueue.upsertJobScheduler).not.toHaveBeenCalled()
+    })
+
     it('calls queue.upsertJobScheduler with the correct scheduler id', async () => {
         const q = makeQueue()
         await q.upsertJobScheduler(makeRecord() as any)
@@ -289,5 +297,17 @@ describe('removeJobScheduler', () => {
         const q = makeQueue()
         await q.removeJobScheduler('rec-1')
         expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('rec-1'))
+    })
+})
+
+describe('workerConcurrency', () => {
+    it('defaults to a single job per pool and preserves explicit limits', () => {
+        expect(workerConcurrency(undefined)).toBe(1)
+        expect(workerConcurrency('')).toBe(1)
+        expect(workerConcurrency('3')).toBe(3)
+    })
+
+    it.each(['0', '-1', '1.2', '3abc', 'Infinity', '9007199254740992'])('rejects invalid concurrency %s', (value) => {
+        expect(() => workerConcurrency(value)).toThrow(/positive integer/)
     })
 })

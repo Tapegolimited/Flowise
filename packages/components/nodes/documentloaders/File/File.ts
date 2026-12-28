@@ -4,8 +4,8 @@ import { TextSplitter } from '@langchain/textsplitters'
 import { TextLoader } from '@langchain/classic/document_loaders/fs/text'
 import { JSONLinesLoader, JSONLoader } from '@langchain/classic/document_loaders/fs/json'
 import { CSVLoader } from '@langchain/community/document_loaders/fs/csv'
-import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf'
-import { DocxLoader } from '@langchain/community/document_loaders/fs/docx'
+import { checkPdfSize, decodePdfData, loadPdf } from '../../../src/pdfLoader'
+import { DocxLoader } from '../../../src/docxLoader'
 import { BaseDocumentLoader } from '@langchain/classic/document_loaders/base'
 import { LoadOfSheet } from '../MicrosoftExcel/ExcelLoader'
 import { PowerpointLoader } from '../MicrosoftPowerpoint/PowerpointLoader'
@@ -123,7 +123,7 @@ class File_DocumentLoaders implements INode {
         const textSplitter = nodeData.inputs?.textSplitter as TextSplitter
         const fileBase64 = nodeData.inputs?.file as string
         const metadata = nodeData.inputs?.metadata
-        const pdfUsage = nodeData.inputs?.pdfUsage || nodeData.inputs?.usage
+        const pdfUsage = nodeData.inputs?.pdfUsage ?? nodeData.inputs?.usage
         const legacyBuild = nodeData.inputs?.legacyBuild as boolean
         const pointerName = nodeData.inputs?.pointerName as string
         const _omitMetadataKeys = nodeData.inputs?.omitMetadataKeys as string
@@ -135,7 +135,7 @@ class File_DocumentLoaders implements INode {
         }
 
         let files: string[] = []
-        const fileBlobs: { blob: Blob; ext: string }[] = []
+        const fileBlobs: { blob: Blob; ext: string; sourceRef?: string }[] = []
         const processRaw = options.processRaw
 
         //FILE-STORAGE::["CONTRIBUTING.md","LICENSE.md","README.md"]
@@ -156,15 +156,17 @@ class File_DocumentLoaders implements INode {
                 for (const file of files) {
                     if (!file) continue
                     const fileData = await getFileFromStorage(file, orgId, chatflowid, options.chatId)
+                    if (/\.pdf$/i.test(file)) checkPdfSize(fileData.byteLength)
                     const blob = new Blob([new Uint8Array(fileData)])
-                    fileBlobs.push({ blob, ext: file.split('.').pop() || '' })
+                    fileBlobs.push({ blob, ext: file.split('.').pop() || '', sourceRef: file })
                 }
             } else {
                 for (const file of files) {
                     if (!file) continue
                     const fileData = await getFileFromStorage(file, orgId, chatflowid)
+                    if (/\.pdf$/i.test(file)) checkPdfSize(fileData.byteLength)
                     const blob = new Blob([new Uint8Array(fileData)])
-                    fileBlobs.push({ blob, ext: file.split('.').pop() || '' })
+                    fileBlobs.push({ blob, ext: file.split('.').pop() || '', sourceRef: file })
                 }
             }
         } else {
@@ -178,10 +180,12 @@ class File_DocumentLoaders implements INode {
                 if (!file) continue
                 const splitDataURI = file.split(',')
                 splitDataURI.pop()
-                const bf = Buffer.from(splitDataURI.pop() || '', 'base64')
+                const payload = splitDataURI.pop() || ''
+                const pdf = /^data:application\/pdf;base64,/i.test(file) || /\.pdf$/i.test(file)
+                const bf = pdf ? decodePdfData(payload) : Buffer.from(payload, 'base64')
                 const blob = new Blob([bf])
 
-                let extension = ''
+                const extension = pdf ? 'pdf' : ''
                 // eslint-disable-next-line no-useless-escape
                 const match = file.match(/^data:([A-Za-z-+\/]+);base64,/)
 
@@ -205,7 +209,7 @@ class File_DocumentLoaders implements INode {
                     const mimeType = match[1]
                     fileBlobs.push({
                         blob,
-                        ext: mapMimeTypeToExt(mimeType)
+                        ext: mapMimeTypeToExt(mimeType.toLowerCase())
                     })
                 }
             }
@@ -229,21 +233,17 @@ class File_DocumentLoaders implements INode {
             doc: (blob) => new DocxLoader(blob),
             ppt: (blob) => new PowerpointLoader(blob),
             pptx: (blob) => new PowerpointLoader(blob),
-            pdf: (blob) =>
-                pdfUsage === 'perFile'
-                    ? // @ts-ignore
-                      new PDFLoader(blob, {
-                          splitPages: false,
-                          pdfjs: () =>
-                              // @ts-ignore
-                              legacyBuild ? import('pdfjs-dist/legacy/build/pdf.js') : import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js')
-                      })
-                    : // @ts-ignore
-                      new PDFLoader(blob, {
-                          pdfjs: () =>
-                              // @ts-ignore
-                              legacyBuild ? import('pdfjs-dist/legacy/build/pdf.js') : import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js')
-                      }),
+            pdf: (blob, sourceRef) => ({
+                load: async () => {
+                    checkPdfSize(blob.size)
+                    return loadPdf(new Uint8Array(await blob.arrayBuffer()), {
+                        usage: pdfUsage,
+                        legacyBuild,
+                        signal: options.signal?.signal ?? options.signal,
+                        sourceRef
+                    })
+                }
+            }),
             '': (blob) => new TextLoader(blob)
         })
         let docs = []
@@ -356,11 +356,11 @@ const getOverrideFileInputs = (nodeData: INodeData, processRaw: boolean) => {
 }
 
 interface LoadersMapping {
-    [extension: string]: (blob: Blob) => BaseDocumentLoader
+    [extension: string]: (blob: Blob, sourceRef?: string) => Pick<BaseDocumentLoader, 'load'>
 }
 
 class MultiFileLoader extends BaseDocumentLoader {
-    constructor(public fileBlobs: { blob: Blob; ext: string }[], public loaders: LoadersMapping) {
+    constructor(public fileBlobs: { blob: Blob; ext: string; sourceRef?: string }[], public loaders: LoadersMapping) {
         super()
 
         if (Object.keys(loaders).length === 0) {
@@ -372,9 +372,9 @@ class MultiFileLoader extends BaseDocumentLoader {
         const documents: Document[] = []
 
         for (const fileBlob of this.fileBlobs) {
-            const loaderFactory = this.loaders[fileBlob.ext]
+            const loaderFactory = this.loaders[fileBlob.ext.toLowerCase()]
             if (loaderFactory) {
-                const loader = loaderFactory(fileBlob.blob)
+                const loader = loaderFactory(fileBlob.blob, fileBlob.sourceRef)
                 documents.push(...(await loader.load()))
             } else {
                 const loader = new TextLoader(fileBlob.blob)

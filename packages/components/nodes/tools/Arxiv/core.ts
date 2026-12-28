@@ -1,5 +1,6 @@
 import { z } from 'zod/v3'
-import fetch, { Request } from 'node-fetch'
+import fetch from 'node-fetch'
+import axios from 'axios'
 import { loadPdf, PDF_LIMITS } from '../../../src/pdfLoader'
 import { DynamicStructuredTool } from '../OpenAPIToolkit/core'
 
@@ -129,7 +130,6 @@ export class ArxivTool extends DynamicStructuredTool {
     }
 
     private async fetchResults(query: string): Promise<ArxivResult[]> {
-        const endpoint = new URL('https://export.arxiv.org/api/query')
         let searchParams: URLSearchParams
 
         if (this.isArxivIdentifier(query)) {
@@ -151,19 +151,19 @@ export class ArxivTool extends DynamicStructuredTool {
             })
         }
 
-        endpoint.search = searchParams.toString()
-        const metadata = new Request(endpoint, { redirect: 'error', signal: AbortSignal.timeout(PDF_LIMITS.timeoutMs) as any })
-        const target = new URL(metadata.url)
-        if (target.origin !== 'https://export.arxiv.org' || target.pathname !== '/api/query') {
-            throw new Error('Invalid arXiv metadata endpoint.')
+        // Keep search data in the query parameters of a fixed HTTPS endpoint.
+        try {
+            const response = await axios.get<string>('https://export.arxiv.org/api/query', {
+                params: searchParams,
+                responseType: 'text',
+                maxRedirects: 0,
+                maxContentLength: 4 * 1024 * 1024,
+                signal: AbortSignal.timeout(PDF_LIMITS.timeoutMs)
+            })
+            return this.parseArxivResponse(response.data)
+        } catch {
+            throw new Error('Unable to retrieve arXiv metadata.')
         }
-        const response = await fetch(metadata)
-        if (!response.ok) {
-            throw new Error(`Arxiv API error: ${response.status} ${response.statusText}`)
-        }
-
-        const xmlText = await response.text()
-        return this.parseArxivResponse(xmlText)
     }
 
     private async downloadAndExtractPdf(arxivId: string): Promise<string> {

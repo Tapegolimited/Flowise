@@ -2,6 +2,7 @@
 import { Tool, type ToolRunnableConfig } from '@langchain/core/tools'
 import type { CallbackManagerForToolRun } from '@langchain/core/callbacks/manager'
 import Mexp from 'math-expression-evaluator'
+import axios from 'axios'
 
 const maxBytes = 256 * 1024
 const maxWaitMs = 15_000
@@ -122,18 +123,22 @@ export class WolframAlphaTool extends Tool {
     }
 
     async _call(input: string, _manager?: CallbackManagerForToolRun, config?: ToolRunnableConfig) {
-        const endpoint = new URL('https://www.wolframalpha.com/api/v1/llm-api')
-        endpoint.searchParams.set('appid', this.#appId)
-        endpoint.searchParams.set('input', input)
         return requestText(
             'Wolfram Alpha',
-            (signal) => {
-                const request = new Request(endpoint, { signal, redirect: 'error' })
-                const target = new URL(request.url)
-                if (target.origin !== 'https://www.wolframalpha.com' || target.pathname !== '/api/v1/llm-api') {
-                    throw new Error('Invalid Wolfram Alpha endpoint')
-                }
-                return fetch(request)
+            async (signal) => {
+                const response = await axios.get<ReadableStream<Uint8Array>>('https://www.wolframalpha.com/api/v1/llm-api', {
+                    params: new URLSearchParams({ appid: this.#appId, input }),
+                    adapter: 'fetch',
+                    fetchOptions: { redirect: 'error' },
+                    signal,
+                    responseType: 'stream',
+                    validateStatus: () => true
+                })
+                const length = response.headers['content-length']
+                return new Response(response.data, {
+                    status: response.status,
+                    headers: length === undefined ? {} : { 'content-length': String(length) }
+                })
             },
             config?.signal
         )

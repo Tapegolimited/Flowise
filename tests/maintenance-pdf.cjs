@@ -122,17 +122,19 @@ test('File and Pdf nodes preserve both modes, both flag types, omitted options, 
         })
     }
 })
-test('Arxiv uses bounded fetching and the same extractor without any network request', async () => {
+test('Arxiv uses bounded fetching and the same extractor without any network request', async (t) => {
     const id = c.resolve('node-fetch')
     const fetch = c('node-fetch')
     const requested = []
+    t.mock.method(c('axios'), 'get', async (url, options) => {
+        assert.equal(url, 'https://export.arxiv.org/api/query')
+        assert.equal(options.maxRedirects, 0)
+        assert.equal(options.maxContentLength, 4 * 1024 * 1024)
+        assert.ok(options.signal)
+        requested.push(url + '?' + options.params)
+        return { data: '<feed/>' }
+    })
     require.cache[id].exports = Object.assign(async (url, options) => {
-        if (url instanceof fetch.Request) {
-            assert.equal(url.redirect, 'error')
-            assert.ok(url.signal)
-            requested.push(url.url)
-            return new fetch.Response('<feed/>')
-        }
         assert.equal(options.redirect, 'error')
         assert.ok(options.signal)
         requested.push(String(url))

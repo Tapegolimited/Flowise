@@ -10,6 +10,10 @@ const results = []
 const query = 'mass & time + π?'
 let reply
 global.fetch = async (url, options = {}) => {
+    if (url instanceof Request) {
+        options = { method: url.method, redirect: url.redirect, signal: url.signal, headers: url.headers }
+        url = url.url
+    }
     results.push([new URL(url), options])
     return reply(options)
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod/v3'
-import fetch from 'node-fetch'
+import fetch, { Request } from 'node-fetch'
 import { loadPdf, PDF_LIMITS } from '../../../src/pdfLoader'
 import { DynamicStructuredTool } from '../OpenAPIToolkit/core'
 
@@ -152,7 +152,12 @@ export class ArxivTool extends DynamicStructuredTool {
         }
 
         endpoint.search = searchParams.toString()
-        const response = await fetch(endpoint, { redirect: 'error', signal: AbortSignal.timeout(PDF_LIMITS.timeoutMs) as any })
+        const metadata = new Request(endpoint, { redirect: 'error', signal: AbortSignal.timeout(PDF_LIMITS.timeoutMs) as any })
+        const target = new URL(metadata.url)
+        if (target.origin !== 'https://export.arxiv.org' || target.pathname !== '/api/query') {
+            throw new Error('Invalid arXiv metadata endpoint.')
+        }
+        const response = await fetch(metadata)
         if (!response.ok) {
             throw new Error(`Arxiv API error: ${response.status} ${response.statusText}`)
         }

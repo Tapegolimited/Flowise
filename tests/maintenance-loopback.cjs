@@ -10,6 +10,11 @@ function localRequest(port, route, options) {
     const query = route.indexOf('?')
     endpoint.pathname = query < 0 ? route : route.slice(0, query)
     if (query >= 0) endpoint.search = route.slice(query)
-    return fetch(endpoint, { ...options, redirect: 'error' })
+    const request = new Request(endpoint, { ...options, redirect: 'error' })
+    const target = new URL(request.url)
+    assert.equal(target.hostname, '127.0.0.1')
+    assert.equal(Number(target.port || 80), port)
+    assert.equal(target.pathname + target.search, route)
+    return fetch(request)
 }
 module.exports = { localRequest }

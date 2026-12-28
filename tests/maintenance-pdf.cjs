@@ -127,10 +127,15 @@ test('Arxiv uses bounded fetching and the same extractor without any network req
     const fetch = c('node-fetch')
     const requested = []
     require.cache[id].exports = Object.assign(async (url, options) => {
+        if (url instanceof fetch.Request) {
+            assert.equal(url.redirect, 'error')
+            assert.ok(url.signal)
+            requested.push(url.url)
+            return new fetch.Response('<feed/>')
+        }
         assert.equal(options.redirect, 'error')
         assert.ok(options.signal)
         requested.push(String(url))
-        if (url.hostname === 'export.arxiv.org') return new fetch.Response('<feed/>')
         assert.equal(options.size, PDF_LIMITS.bytes)
         return new fetch.Response(multi, { status: 200 })
     }, fetch)

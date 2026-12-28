@@ -125,6 +125,17 @@ export class WolframAlphaTool extends Tool {
         const endpoint = new URL('https://www.wolframalpha.com/api/v1/llm-api')
         endpoint.searchParams.set('appid', this.#appId)
         endpoint.searchParams.set('input', input)
-        return requestText('Wolfram Alpha', (signal) => fetch(endpoint, { signal, redirect: 'error' }), config?.signal)
+        return requestText(
+            'Wolfram Alpha',
+            (signal) => {
+                const request = new Request(endpoint, { signal, redirect: 'error' })
+                const target = new URL(request.url)
+                if (target.origin !== 'https://www.wolframalpha.com' || target.pathname !== '/api/v1/llm-api') {
+                    throw new Error('Invalid Wolfram Alpha endpoint')
+                }
+                return fetch(request)
+            },
+            config?.signal
+        )
     }
 }

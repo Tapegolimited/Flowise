@@ -1,4 +1,4 @@
-import { compareKeys, generateAPIKey, generateSecretHash } from './apiKey'
+import { compareKeys, compareRequestKey, generateAPIKey, generateSecretHash } from './apiKey'
 
 describe('Api Key', () => {
     it('should be able to generate a new api key', () => {
@@ -39,5 +39,30 @@ describe('Api Key', () => {
             const storedKey = generateSecretHash(apiKey)
             expect(compareKeys(storedKey, 'wrong-key')).toBe(false)
         })
+    })
+})
+
+describe('guarded request verification', () => {
+    const supplied = generateAPIKey()
+    const stored = generateSecretHash(supplied)
+    const original = process.env.FLOWISE_ORIGIN_POLICY_FILE
+    afterEach(() => {
+        if (original === undefined) delete process.env.FLOWISE_ORIGIN_POLICY_FILE
+        else process.env.FLOWISE_ORIGIN_POLICY_FILE = original
+    })
+    it('retains the existing validation in ordinary mode', async () => {
+        delete process.env.FLOWISE_ORIGIN_POLICY_FILE
+        expect(await compareRequestKey(stored, supplied)).toBe(true)
+        expect(await compareRequestKey(stored, 'disabled')).toBe(false)
+    })
+    it('interoperates with existing salted keys and rejects disabled and malformed records', async () => {
+        process.env.FLOWISE_ORIGIN_POLICY_FILE = 'fixture'
+        const results = await Promise.all([
+            compareRequestKey(stored, supplied),
+            compareRequestKey(stored, 'disabled'),
+            compareRequestKey('', supplied),
+            compareRequestKey('00.00', supplied)
+        ])
+        expect(results).toEqual([true, false, false, false])
     })
 })

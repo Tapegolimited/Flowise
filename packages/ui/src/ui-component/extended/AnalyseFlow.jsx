@@ -28,7 +28,6 @@ import { StyledButton } from '@/ui-component/button/StyledButton'
 import langsmithPNG from '@/assets/images/langchain.png'
 import langfuseSVG from '@/assets/images/langfuse.svg'
 import lunarySVG from '@/assets/images/lunary.svg'
-import langwatchSVG from '@/assets/images/langwatch.svg'
 import arizePNG from '@/assets/images/arize.png'
 import phoenixPNG from '@/assets/images/phoenix.png'
 import opikPNG from '@/assets/images/opik.png'
@@ -106,26 +105,6 @@ const analyticProviders = [
                 name: 'credential',
                 type: 'credential',
                 credentialNames: ['lunaryApi']
-            },
-            {
-                label: 'On/Off',
-                name: 'status',
-                type: 'boolean',
-                optional: true
-            }
-        ]
-    },
-    {
-        label: 'LangWatch',
-        name: 'langWatch',
-        icon: langwatchSVG,
-        url: 'https://langwatch.ai',
-        inputs: [
-            {
-                label: 'Connect Credential',
-                name: 'credential',
-                type: 'credential',
-                credentialNames: ['langwatchApi']
             },
             {
                 label: 'On/Off',
@@ -307,6 +286,16 @@ const AnalyseFlow = ({ dialogProps }) => {
 
     return (
         <>
+            {analytic?.langWatch && (
+                <Box role='status' sx={{ mb: 2 }}>
+                    <Typography>
+                        LangWatch is unavailable in this build. Saved settings are retained and no traces are sent to LangWatch.
+                    </Typography>
+                    {analytic.langWatch.status && (
+                        <Button onClick={() => setValue(false, 'langWatch', 'status')}>Turn off saved setting</Button>
+                    )}
+                </Box>
+            )}
             {analyticProviders.map((provider, index) => (
                 <Accordion
                     expanded={providerExpanded[provider.name] || false}

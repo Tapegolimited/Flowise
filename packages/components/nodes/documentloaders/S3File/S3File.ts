@@ -16,8 +16,9 @@ import { Readable } from 'node:stream'
 import * as fsDefault from 'node:fs'
 import * as path from 'node:path'
 import * as os from 'node:os'
-import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf'
-import { DocxLoader } from '@langchain/community/document_loaders/fs/docx'
+import { loadPdf, PdfError } from '../../../src/pdfLoader'
+import { readPdfStream } from '../../../src/pdfSource'
+import { DocxLoader } from '../../../src/docxLoader'
 import { CSVLoader } from '@langchain/community/document_loaders/fs/csv'
 import { LoadOfSheet } from '../MicrosoftExcel/ExcelLoader'
 import { PowerpointLoader } from '../MicrosoftPowerpoint/PowerpointLoader'
@@ -596,7 +597,8 @@ class S3_DocumentLoaders implements INode {
                 metadata,
                 omitMetadataKeys,
                 _omitMetadataKeys,
-                output
+                output,
+                options.signal?.signal ?? options.signal
             )
         } else {
             return await this.processWithUnstructured(nodeData, options, bucketName, keyName, s3Config)
@@ -611,21 +613,21 @@ class S3_DocumentLoaders implements INode {
         metadata: any,
         omitMetadataKeys: string[],
         _omitMetadataKeys: string,
-        output: string
+        output: string,
+        signal?: AbortSignal
     ): Promise<any> {
         let docs: IDocument[] = []
 
+        const s3Client = new S3Client(s3Config)
         try {
-            const s3Client = new S3Client(s3Config)
-
             // Get file metadata to determine content type
             const headCommand = new HeadObjectCommand({
                 Bucket: bucketName,
                 Key: keyName
             })
 
-            const headResponse = await s3Client.send(headCommand)
-            const contentType = headResponse.ContentType || this.getMimeTypeFromExtension(keyName)
+            const headResponse = await s3Client.send(headCommand, { abortSignal: signal })
+            const contentType = headResponse.ContentType?.split(';')[0].trim().toLowerCase() || this.getMimeTypeFromExtension(keyName)
 
             // Download the file
             const getObjectCommand = new GetObjectCommand({
@@ -633,19 +635,16 @@ class S3_DocumentLoaders implements INode {
                 Key: keyName
             })
 
-            const response = await s3Client.send(getObjectCommand)
-
-            const objectData = await new Promise<Buffer>((resolve, reject) => {
+            const response = await s3Client.send(getObjectCommand, { abortSignal: signal })
+            if (!(response.Body instanceof Readable)) throw new Error('Response body is not a readable stream.')
+            let objectData: Buffer
+            if (contentType === 'application/pdf' || /\.pdf$/i.test(keyName)) {
+                objectData = await readPdfStream(response.Body, response.ContentLength, signal)
+            } else {
                 const chunks: Buffer[] = []
-
-                if (response.Body instanceof Readable) {
-                    response.Body.on('data', (chunk: Buffer) => chunks.push(chunk))
-                    response.Body.on('end', () => resolve(Buffer.concat(chunks)))
-                    response.Body.on('error', reject)
-                } else {
-                    reject(new Error('Response body is not a readable stream.'))
-                }
-            })
+                for await (const chunk of response.Body) chunks.push(chunk)
+                objectData = Buffer.concat(chunks)
+            }
 
             // Process the file based on content type
             const fileInfo = {
@@ -660,7 +659,7 @@ class S3_DocumentLoaders implements INode {
                 etag: headResponse.ETag
             }
 
-            docs = await this.processFile(fileInfo, objectData)
+            docs = await this.processFile(fileInfo, objectData, signal)
 
             // Apply text splitter if provided
             if (textSplitter && docs.length > 0) {
@@ -700,7 +699,11 @@ class S3_DocumentLoaders implements INode {
                 }))
             }
         } catch (error) {
+            if (error instanceof PdfError) throw error
+            if (signal?.aborted) throw new PdfError('ABORTED')
             throw new Error(`Failed to load S3 document: ${error.message}`)
+        } finally {
+            s3Client.destroy()
         }
 
         if (output === 'document') {
@@ -845,7 +848,7 @@ class S3_DocumentLoaders implements INode {
         return mimeTypeMap[extension] || 'application/octet-stream'
     }
 
-    private async processFile(fileInfo: any, buffer: Buffer): Promise<IDocument[]> {
+    private async processFile(fileInfo: any, buffer: Buffer, signal?: AbortSignal): Promise<IDocument[]> {
         try {
             // Handle different file types
             if (this.isTextBasedFile(fileInfo.mimeType)) {
@@ -870,12 +873,13 @@ class S3_DocumentLoaders implements INode {
                 ]
             } else if (this.isSupportedBinaryFile(fileInfo.mimeType)) {
                 // Process binary files using loaders
-                return await this.processBinaryFile(fileInfo, buffer)
+                return await this.processBinaryFile(fileInfo, buffer, signal)
             } else {
                 console.warn(`Unsupported file type ${fileInfo.mimeType} for file ${fileInfo.name}`)
                 return []
             }
         } catch (error) {
+            if (error instanceof PdfError) throw error
             console.warn(`Failed to process file ${fileInfo.name}: ${error.message}`)
             return []
         }
@@ -910,50 +914,43 @@ class S3_DocumentLoaders implements INode {
         return supportedBinaryTypes.includes(mimeType)
     }
 
-    private async processBinaryFile(fileInfo: any, buffer: Buffer): Promise<IDocument[]> {
+    private async processBinaryFile(fileInfo: any, buffer: Buffer, signal?: AbortSignal): Promise<IDocument[]> {
         let tempFilePath: string | null = null
 
         try {
-            // Create temporary file
-            tempFilePath = await this.createTempFile(buffer, fileInfo.name, fileInfo.mimeType)
-
             let docs: IDocument[] = []
             const mimeType = fileInfo.mimeType.toLowerCase()
-
-            switch (mimeType) {
-                case 'application/pdf': {
-                    const pdfLoader = new PDFLoader(tempFilePath, {
-                        // @ts-ignore
-                        pdfjs: () => import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js')
-                    })
-                    docs = await pdfLoader.load()
-                    break
+            if (mimeType === 'application/pdf') {
+                docs = await loadPdf(buffer, { sourceRef: fileInfo.webViewLink, signal })
+            } else {
+                tempFilePath = await this.createTempFile(buffer, fileInfo.name, fileInfo.mimeType)
+                switch (mimeType) {
+                    case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+                    case 'application/msword': {
+                        const docxLoader = new DocxLoader(tempFilePath)
+                        docs = await docxLoader.load()
+                        break
+                    }
+                    case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+                    case 'application/vnd.ms-excel': {
+                        const excelLoader = new LoadOfSheet(tempFilePath)
+                        docs = await excelLoader.load()
+                        break
+                    }
+                    case 'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+                    case 'application/vnd.ms-powerpoint': {
+                        const pptxLoader = new PowerpointLoader(tempFilePath)
+                        docs = await pptxLoader.load()
+                        break
+                    }
+                    case 'text/csv': {
+                        const csvLoader = new CSVLoader(tempFilePath)
+                        docs = await csvLoader.load()
+                        break
+                    }
+                    default:
+                        throw new Error(`Unsupported binary file type: ${mimeType}`)
                 }
-                case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
-                case 'application/msword': {
-                    const docxLoader = new DocxLoader(tempFilePath)
-                    docs = await docxLoader.load()
-                    break
-                }
-                case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
-                case 'application/vnd.ms-excel': {
-                    const excelLoader = new LoadOfSheet(tempFilePath)
-                    docs = await excelLoader.load()
-                    break
-                }
-                case 'application/vnd.openxmlformats-officedocument.presentationml.presentation':
-                case 'application/vnd.ms-powerpoint': {
-                    const pptxLoader = new PowerpointLoader(tempFilePath)
-                    docs = await pptxLoader.load()
-                    break
-                }
-                case 'text/csv': {
-                    const csvLoader = new CSVLoader(tempFilePath)
-                    docs = await csvLoader.load()
-                    break
-                }
-                default:
-                    throw new Error(`Unsupported binary file type: ${mimeType}`)
             }
 
             // Add S3 metadata to each document
@@ -967,7 +964,7 @@ class S3_DocumentLoaders implements INode {
                     lastModified: fileInfo.lastModified,
                     etag: fileInfo.etag,
                     bucketName: fileInfo.bucketName,
-                    totalPages: docs.length // Total number of pages/sheets in the file
+                    totalPages: docs[0].metadata?.pdf?.totalPages ?? docs.length
                 }
 
                 return docs.map((doc, index) => ({
@@ -975,13 +972,14 @@ class S3_DocumentLoaders implements INode {
                     metadata: {
                         ...doc.metadata, // Keep original loader metadata (page numbers, etc.)
                         ...s3Metadata, // Add S3 metadata
-                        pageIndex: index // Add page/sheet index
+                        pageIndex: doc.metadata?.loc?.pageNumber ? doc.metadata.loc.pageNumber - 1 : index // Add page/sheet index
                     }
                 }))
             }
 
             return []
         } catch (error) {
+            if (error instanceof PdfError) throw error
             throw new Error(`Failed to process binary file: ${error.message}`)
         } finally {
             // Clean up temporary file

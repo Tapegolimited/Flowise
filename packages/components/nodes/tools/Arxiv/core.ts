@@ -1,6 +1,6 @@
 import { z } from 'zod/v3'
 import fetch from 'node-fetch'
-import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf'
+import { loadPdf, PDF_LIMITS } from '../../../src/pdfLoader'
 import { DynamicStructuredTool } from '../OpenAPIToolkit/core'
 
 export const desc = `Use this tool to search for academic papers on Arxiv. You can search by keywords, topics, authors, or specific Arxiv IDs. The tool can return either paper summaries or download and extract full paper content.`
@@ -168,27 +168,19 @@ export class ArxivTool extends DynamicStructuredTool {
         const cleanId = arxivId.replace('http://arxiv.org/abs/', '').replace('https://arxiv.org/abs/', '')
         const pdfUrl = `https://arxiv.org/pdf/${cleanId}.pdf`
 
-        this.logger?.info(`[${this.orgId}]: Downloading PDF from: ${pdfUrl}`)
-
-        const response = await fetch(pdfUrl)
-        if (!response.ok) {
-            throw new Error(`Failed to download PDF: ${response.status} ${response.statusText}`)
+        const signal = AbortSignal.timeout(PDF_LIMITS.timeoutMs)
+        const response = await fetch(pdfUrl, { signal: signal as any, size: PDF_LIMITS.bytes, redirect: 'error' })
+        try {
+            if (!response.ok) throw new Error('Unable to retrieve the requested paper.')
+            const docs = await loadPdf(await response.buffer(), {
+                usage: 'perFile',
+                legacyBuild: this.legacyBuild,
+                signal
+            })
+            return docs.map((doc) => doc.pageContent).join('\n')
+        } finally {
+            if ('destroy' in response.body && typeof response.body.destroy === 'function') response.body.destroy()
         }
-
-        // Get PDF buffer and create blob
-        const buffer = await response.buffer()
-        const blob = new Blob([new Uint8Array(buffer)])
-
-        // Use PDFLoader to extract text (same as Pdf.ts)
-        const loader = new PDFLoader(blob, {
-            splitPages: false,
-            pdfjs: () =>
-                // @ts-ignore
-                this.legacyBuild ? import('pdfjs-dist/legacy/build/pdf.js') : import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js')
-        })
-
-        const docs = await loader.load()
-        return docs.map((doc) => doc.pageContent).join('\n')
     }
 
     /** @ignore */

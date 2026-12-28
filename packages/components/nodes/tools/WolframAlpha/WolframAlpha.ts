@@ -1,4 +1,4 @@
-import { WolframAlphaTool } from '@langchain/community/tools/wolframalpha'
+import { WolframAlphaTool } from '../../../src/activeTools'
 import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
 import { getBaseClasses, getCredentialData, getCredentialParam } from '../../../src/utils'
 

@@ -9,8 +9,9 @@ import {
     INodeOutputsValue,
     refreshOAuth2Token
 } from '../../../src'
-import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf'
-import { DocxLoader } from '@langchain/community/document_loaders/fs/docx'
+import { loadPdf, PdfError } from '../../../src/pdfLoader'
+import { readPdfResponse } from '../../../src/pdfSource'
+import { DocxLoader } from '../../../src/docxLoader'
 import { CSVLoader } from '@langchain/community/document_loaders/fs/csv'
 import * as fs from 'fs'
 import * as path from 'path'
@@ -339,11 +340,12 @@ class GoogleDrive_DocumentLoaders implements INode {
             // Process each file
             for (const fileInfo of filesToProcess) {
                 try {
-                    const doc = await this.processFile(fileInfo, accessToken)
+                    const doc = await this.processFile(fileInfo, accessToken, options.signal?.signal ?? options.signal)
                     if (doc.length > 0) {
                         docs.push(...doc)
                     }
                 } catch (error) {
+                    if (error instanceof PdfError) throw error
                     console.warn(`Failed to process file ${fileInfo.name}: ${error.message}`)
                 }
             }
@@ -386,6 +388,7 @@ class GoogleDrive_DocumentLoaders implements INode {
                 }))
             }
         } catch (error) {
+            if (error instanceof PdfError) throw error
             throw new Error(`Failed to load Google Drive documents: ${error.message}`)
         }
 
@@ -519,7 +522,7 @@ class GoogleDrive_DocumentLoaders implements INode {
         return fileTypes.includes(fileInfo.mimeType)
     }
 
-    private async processFile(fileInfo: any, accessToken: string): Promise<IDocument[]> {
+    private async processFile(fileInfo: any, accessToken: string, signal?: AbortSignal): Promise<IDocument[]> {
         let content = ''
 
         try {
@@ -548,12 +551,13 @@ class GoogleDrive_DocumentLoaders implements INode {
                 ]
             } else if (this.isSupportedBinaryFile(fileInfo.mimeType) || this.isGoogleWorkspaceFile(fileInfo.mimeType)) {
                 // Process binary files and Google Workspace files using loaders
-                return await this.processBinaryFile(fileInfo, accessToken)
+                return await this.processBinaryFile(fileInfo, accessToken, signal)
             } else {
                 console.warn(`Unsupported file type ${fileInfo.mimeType} for file ${fileInfo.name}`)
                 return []
             }
         } catch (error) {
+            if (error instanceof PdfError) throw error
             console.warn(`Failed to process file ${fileInfo.name}: ${error.message}`)
             return []
         }
@@ -571,7 +575,7 @@ class GoogleDrive_DocumentLoaders implements INode {
         return supportedBinaryTypes.includes(mimeType)
     }
 
-    private async processBinaryFile(fileInfo: any, accessToken: string): Promise<IDocument[]> {
+    private async processBinaryFile(fileInfo: any, accessToken: string, signal?: AbortSignal): Promise<IDocument[]> {
         let tempFilePath: string | null = null
 
         try {
@@ -581,59 +585,57 @@ class GoogleDrive_DocumentLoaders implements INode {
 
             if (this.isGoogleWorkspaceFile(fileInfo.mimeType)) {
                 // Handle Google Workspace files by exporting to appropriate format
-                const exportResult = await this.exportGoogleWorkspaceFileAsBuffer(fileInfo.id, fileInfo.mimeType, accessToken)
+                const exportResult = await this.exportGoogleWorkspaceFileAsBuffer(fileInfo.id, fileInfo.mimeType, accessToken, signal)
                 buffer = exportResult.buffer
                 processedMimeType = exportResult.mimeType
                 processedFileName = exportResult.fileName
             } else {
                 // Handle regular binary files
-                buffer = await this.downloadBinaryFile(fileInfo.id, accessToken)
+                buffer = await this.downloadBinaryFile(
+                    fileInfo.id,
+                    accessToken,
+                    fileInfo.mimeType.toLowerCase() === 'application/pdf',
+                    signal
+                )
                 processedMimeType = fileInfo.mimeType
                 processedFileName = fileInfo.name
             }
 
-            // Download file to temporary location
-            tempFilePath = await this.createTempFile(buffer, processedFileName, processedMimeType)
-
             let docs: IDocument[] = []
             const mimeType = processedMimeType.toLowerCase()
-            switch (mimeType) {
-                case 'application/pdf': {
-                    const pdfLoader = new PDFLoader(tempFilePath, {
-                        // @ts-ignore
-                        pdfjs: () => import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js')
-                    })
-                    docs = await pdfLoader.load()
-                    break
-                }
+            if (mimeType === 'application/pdf') {
+                docs = await loadPdf(buffer, { sourceRef: fileInfo.webViewLink, signal })
+            } else {
+                tempFilePath = await this.createTempFile(buffer, processedFileName, processedMimeType)
+                switch (mimeType) {
+                    case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+                    case 'application/msword': {
+                        const docxLoader = new DocxLoader(tempFilePath)
+                        docs = await docxLoader.load()
+                        break
+                    }
 
-                case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
-                case 'application/msword': {
-                    const docxLoader = new DocxLoader(tempFilePath)
-                    docs = await docxLoader.load()
-                    break
-                }
+                    case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+                    case 'application/vnd.ms-excel': {
+                        const excelLoader = new LoadOfSheet(tempFilePath)
+                        docs = await excelLoader.load()
+                        break
+                    }
+                    case 'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+                    case 'application/vnd.ms-powerpoint': {
+                        const pptxLoader = new PowerpointLoader(tempFilePath)
+                        docs = await pptxLoader.load()
+                        break
+                    }
+                    case 'text/csv': {
+                        const csvLoader = new CSVLoader(tempFilePath)
+                        docs = await csvLoader.load()
+                        break
+                    }
 
-                case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
-                case 'application/vnd.ms-excel': {
-                    const excelLoader = new LoadOfSheet(tempFilePath)
-                    docs = await excelLoader.load()
-                    break
+                    default:
+                        throw new Error(`Unsupported binary file type: ${mimeType}`)
                 }
-                case 'application/vnd.openxmlformats-officedocument.presentationml.presentation':
-                case 'application/vnd.ms-powerpoint': {
-                    const pptxLoader = new PowerpointLoader(tempFilePath)
-                    docs = await pptxLoader.load()
-                    break
-                }
-                case 'text/csv': {
-                    const csvLoader = new CSVLoader(tempFilePath)
-                    docs = await csvLoader.load()
-                    break
-                }
-
-                default:
-                    throw new Error(`Unsupported binary file type: ${mimeType}`)
             }
 
             // Add Google Drive metadata to each document
@@ -647,7 +649,7 @@ class GoogleDrive_DocumentLoaders implements INode {
                     createdTime: fileInfo.createdTime,
                     modifiedTime: fileInfo.modifiedTime,
                     parents: fileInfo.parents,
-                    totalPages: docs.length // Total number of pages/sheets in the file
+                    totalPages: docs[0].metadata?.pdf?.totalPages ?? docs.length
                 }
 
                 return docs.map((doc, index) => ({
@@ -655,7 +657,7 @@ class GoogleDrive_DocumentLoaders implements INode {
                     metadata: {
                         ...doc.metadata, // Keep original loader metadata (page numbers, etc.)
                         ...googleDriveMetadata, // Add Google Drive metadata
-                        pageIndex: index, // Add page/sheet index
+                        pageIndex: doc.metadata?.loc?.pageNumber ? doc.metadata.loc.pageNumber - 1 : index, // Add page/sheet index
                         driveId: fileInfo.driveId,
                         driveContext: fileInfo.driveContext || (fileInfo.driveId ? ' (Shared Drive)' : ' (My Drive)')
                     }
@@ -664,6 +666,10 @@ class GoogleDrive_DocumentLoaders implements INode {
 
             return []
         } catch (error) {
+            if (error instanceof PdfError) throw error
+            if (fileInfo.mimeType === 'application/pdf' || fileInfo.mimeType === 'application/vnd.google-apps.drawing') {
+                throw new PdfError(signal?.aborted ? 'ABORTED' : 'UNAVAILABLE')
+            }
             throw new Error(`Failed to process binary file: ${error.message}`)
         } finally {
             // Clean up temporary file
@@ -703,19 +709,18 @@ class GoogleDrive_DocumentLoaders implements INode {
         return tempFilePath
     }
 
-    private async downloadBinaryFile(fileId: string, accessToken: string): Promise<Buffer> {
+    private async downloadBinaryFile(fileId: string, accessToken: string, pdf: boolean, signal?: AbortSignal): Promise<Buffer> {
         const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`
 
         const response = await fetch(url, {
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
+            signal,
+            headers: { Authorization: `Bearer ${accessToken}` }
         })
-
         if (!response.ok) {
+            await response.body?.cancel()
             throw new Error(`Failed to download file: ${response.statusText}`)
         }
-
+        if (pdf) return readPdfResponse(response, signal)
         const arrayBuffer = await response.arrayBuffer()
         return Buffer.from(arrayBuffer)
     }
@@ -771,7 +776,8 @@ class GoogleDrive_DocumentLoaders implements INode {
     private async exportGoogleWorkspaceFileAsBuffer(
         fileId: string,
         mimeType: string,
-        accessToken: string
+        accessToken: string,
+        signal?: AbortSignal
     ): Promise<{ buffer: Buffer; mimeType: string; fileName: string }> {
         // Automatic mapping of Google Workspace MIME types to export formats
         let exportMimeType: string
@@ -806,17 +812,17 @@ class GoogleDrive_DocumentLoaders implements INode {
         )}`
 
         const response = await fetch(url, {
-            headers: {
-                Authorization: `Bearer ${accessToken}`
-            }
+            signal,
+            headers: { Authorization: `Bearer ${accessToken}` }
         })
 
         if (!response.ok) {
+            await response.body?.cancel()
             throw new Error(`Failed to export file: ${response.statusText}`)
         }
 
-        const arrayBuffer = await response.arrayBuffer()
-        const buffer = Buffer.from(arrayBuffer)
+        const buffer =
+            exportMimeType === 'application/pdf' ? await readPdfResponse(response, signal) : Buffer.from(await response.arrayBuffer())
 
         return {
             buffer,

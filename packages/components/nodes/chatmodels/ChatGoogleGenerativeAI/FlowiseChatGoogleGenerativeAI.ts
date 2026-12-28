@@ -1,9 +1,13 @@
 import { IMultiModalOption, IVisionChatModal } from '../../../src/Interface'
-import { ChatGoogleGenerativeAI as LangchainChatGoogleGenerativeAI, GoogleGenerativeAIChatInput } from '@langchain/google-genai'
+import type { GoogleGenerativeAIChatInput } from './NativeGemini'
+import { ChatGoogle } from '@langchain/google'
+import { isInteropZodSchema } from '@langchain/core/utils/types'
+import { isSerializableSchema } from '@langchain/core/utils/standard_schema'
+import { NativeGemini, googleParams } from './NativeGemini'
 import { CallbackManagerForLLMRun } from '@langchain/core/callbacks/manager'
 import { ChatResult, ChatGenerationChunk } from '@langchain/core/outputs'
-import {
-    EnhancedGenerateContentResponse,
+import type {
+    GenerateContentRequest,
     Content,
     Part,
     POSSIBLE_ROLES,
@@ -477,7 +481,7 @@ export function convertUsageMetadata(usageMetadata: GenerateContentResponse['usa
 // ============================================================================
 
 export function mapGenerateContentResultToChatResult(
-    response: EnhancedGenerateContentResponse,
+    response: GenerateContentResponse,
     extra?: {
         usageMetadata: UsageMetadata | undefined
     }
@@ -496,7 +500,7 @@ export function mapGenerateContentResultToChatResult(
     const { content: candidateContent, ...generationInfo } = candidate
 
     // Extract function calls with IDs
-    const functionCalls = candidateContent.parts?.reduce((acc, p) => {
+    const functionCalls = candidateContent?.parts?.reduce((acc, p) => {
         if ('functionCall' in p && p.functionCall) {
             acc.push({
                 ...p,
@@ -624,7 +628,7 @@ export function mapGenerateContentResultToChatResult(
 }
 
 export function convertResponseContentToChatGenerationChunk(
-    response: EnhancedGenerateContentResponse,
+    response: GenerateContentResponse,
     extra: {
         usageMetadata?: UsageMetadata | undefined
         index: number
@@ -638,7 +642,7 @@ export function convertResponseContentToChatGenerationChunk(
     const { content: candidateContent, ...generationInfo } = candidate
 
     // Extract function calls with IDs
-    const functionCalls = candidateContent.parts?.reduce((acc, p) => {
+    const functionCalls = candidateContent?.parts?.reduce((acc, p) => {
         if ('functionCall' in p && p.functionCall) {
             acc.push({
                 ...p,
@@ -741,7 +745,8 @@ export function convertResponseContentToChatGenerationChunk(
 
     // Build response_metadata with inline data if present
     const response_metadata: Record<string, any> = {
-        model_provider: 'google-genai'
+        model_provider: 'google-genai',
+        ...(generationInfo.finishReason ? { finish_reason: generationInfo.finishReason } : {})
     }
     if (inlineDataItems.length > 0) {
         response_metadata.inlineData = inlineDataItems
@@ -767,15 +772,77 @@ export function convertResponseContentToChatGenerationChunk(
 // Extended ChatGoogleGenerativeAI Class
 // ============================================================================
 
-export class ChatGoogleGenerativeAI extends LangchainChatGoogleGenerativeAI implements IVisionChatModal {
+export class ChatGoogleGenerativeAI extends ChatGoogle implements IVisionChatModal {
     configuredModel: string
     configuredMaxToken?: number
     multiModalOption: IMultiModalOption
     id: string
     private readonly tobyContextBudget?: TobyContextBudgetConfig
 
+    private readonly client: NativeGemini
+    private readonly _isMultimodalModel: boolean
+    private readonly useSystemInstruction: boolean
+
+    _llmType() {
+        return 'googlegenerativeai'
+    }
+
+    bindTools(tools: Parameters<ChatGoogle['bindTools']>[0], kwargs?: Parameters<ChatGoogle['bindTools']>[1]) {
+        return this.withConfig({ ...kwargs, tools })
+    }
+
+    invocationParams(options: this['ParsedCallOptions']) {
+        const { tools, toolConfig, generationConfig } = super.invocationParams(options) as Pick<
+            GenerateContentRequest,
+            'tools' | 'toolConfig'
+        > & { generationConfig: { responseJsonSchema?: unknown } }
+        const schema = options?.responseSchema
+        const format =
+            schema && (isInteropZodSchema(schema) || isSerializableSchema(schema))
+                ? { responseJsonSchema: generationConfig.responseJsonSchema }
+                : { responseSchema: schema }
+        return {
+            ...(tools ? { tools } : {}),
+            ...(toolConfig ? { toolConfig } : {}),
+            generationConfig: {
+                ...this.client.generationConfig,
+                ...(schema ? { ...format, responseMimeType: 'application/json' } : {})
+            } as GenerateContentRequest['generationConfig']
+        }
+    }
+
+    // Keep system instructions local to one invocation, even if the same model serves overlapping turns.
+    private requestFor(messages: BaseMessage[], options: this['ParsedCallOptions']) {
+        const prompt = convertBaseMessagesToContent(messages, this._isMultimodalModel, this.useSystemInstruction, this.model)
+        const systemInstruction = prompt[0]?.role === 'system' ? prompt[0] : undefined
+        const request: GenerateContentRequest = {
+            ...this.invocationParams(options),
+            contents: systemInstruction ? prompt.slice(1) : prompt,
+            ...(systemInstruction ? { systemInstruction } : {})
+        }
+        return prepareTobyBudgetedRequest(this.client, request, this.tobyContextBudget, options.signal)
+    }
+
+    private async completionWithRetry(request: Parameters<NativeGemini['generateContent']>[0], options?: { signal?: AbortSignal }) {
+        return this.caller.callWithOptions({ signal: options?.signal }, () =>
+            this.client.generateContent(request, { signal: options?.signal })
+        )
+    }
+
     constructor(id: string, fields: GoogleGenerativeAIChatInput, tobyContextBudget?: TobyContextBudgetConfig) {
-        super(fields)
+        const params = googleParams(fields)
+        super(params)
+        this.client = new NativeGemini(fields, params)
+        this._isMultimodalModel =
+            this.model.includes('vision') ||
+            this.model.startsWith('gemini-1.5') ||
+            this.model.startsWith('gemini-2') ||
+            this.model.startsWith('gemini-3') ||
+            (this.model.startsWith('gemma-3-') && !this.model.startsWith('gemma-3-1b'))
+        this.useSystemInstruction =
+            !['gemini-pro', 'gemini-1.0-pro-001'].includes(this.model) &&
+            !this.model.startsWith('gemini-pro-vision') &&
+            !this.model.startsWith('gemini-1.0-pro-vision')
         this.id = id
         this.configuredModel = fields?.model ?? ''
         this.configuredMaxToken = fields?.maxOutputTokens
@@ -791,24 +858,6 @@ export class ChatGoogleGenerativeAI extends LangchainChatGoogleGenerativeAI impl
         runManager?: CallbackManagerForLLMRun
     ): Promise<ChatResult> {
         options.signal?.throwIfAborted()
-
-        const prompt = convertBaseMessagesToContent(
-            messages,
-            (this as any)._isMultimodalModel,
-            (this as any).useSystemInstruction,
-            this.model
-        )
-
-        // Handle system instruction
-        let actualPrompt = prompt
-        if (prompt[0]?.role === 'system') {
-            const [systemInstruction] = prompt
-            ;(this as any).client.systemInstruction = systemInstruction
-            actualPrompt = prompt.slice(1)
-        }
-
-        // Get tools and other params
-        const parameters = this.invocationParams(options)
 
         // Check if streaming is enabled
         if (this.streaming) {
@@ -826,17 +875,17 @@ export class ChatGoogleGenerativeAI extends LangchainChatGoogleGenerativeAI impl
             }
             const generations = finalChunks.filter((c): c is ChatGenerationChunk => c !== undefined)
 
+            options.signal?.throwIfAborted()
+            for (const generation of generations) this._throwIfStreamIncomplete(generation)
             return { generations, llmOutput: { estimatedTokenUsage: tokenUsage } }
         }
 
-        // Non-streaming: make the API call directly
-        let request = { ...parameters, contents: actualPrompt }
-        if (this.tobyContextBudget) {
-            request = await prepareTobyBudgetedRequest((this as any).client, request, this.tobyContextBudget, options.signal)
-        }
-        const res = this.tobyContextBudget
-            ? await (this as any).completionWithRetry(request, options)
-            : await (this as any).completionWithRetry(request)
+        const request = await this.requestFor(messages, options)
+        options.signal?.throwIfAborted()
+        const res =
+            this.tobyContextBudget || options.signal
+                ? await this.completionWithRetry(request, options)
+                : await this.completionWithRetry(request)
 
         let usageMetadata: UsageMetadata | undefined
         if ('usageMetadata' in res.response) {
@@ -861,28 +910,12 @@ export class ChatGoogleGenerativeAI extends LangchainChatGoogleGenerativeAI impl
         options: this['ParsedCallOptions'],
         runManager?: CallbackManagerForLLMRun
     ): AsyncGenerator<ChatGenerationChunk> {
-        const prompt = convertBaseMessagesToContent(
-            messages,
-            (this as any)._isMultimodalModel,
-            (this as any).useSystemInstruction,
-            this.model
-        )
+        options.signal?.throwIfAborted()
+        const request = await this.requestFor(messages, options)
+        options.signal?.throwIfAborted()
 
-        let actualPrompt = prompt
-        if (prompt[0]?.role === 'system') {
-            const [systemInstruction] = prompt
-            ;(this as any).client.systemInstruction = systemInstruction
-            actualPrompt = prompt.slice(1)
-        }
-
-        const parameters = this.invocationParams(options)
-        let request = { ...parameters, contents: actualPrompt }
-        if (this.tobyContextBudget) {
-            request = await prepareTobyBudgetedRequest((this as any).client, request, this.tobyContextBudget, options.signal)
-        }
-
-        const stream = await (this as any).caller.callWithOptions({ signal: options?.signal }, async () => {
-            const { stream } = await (this as any).client.generateContentStream(request, {
+        const stream = await this.caller.callWithOptions({ signal: options?.signal }, async () => {
+            const { stream } = await this.client.generateContentStream(request, {
                 signal: options?.signal
             })
             return stream
@@ -899,10 +932,11 @@ export class ChatGoogleGenerativeAI extends LangchainChatGoogleGenerativeAI impl
             if (options.signal?.aborted) {
                 return
             }
+            usageMetadata = undefined
             if (
                 'usageMetadata' in response &&
                 response.usageMetadata !== undefined &&
-                (this as any).streamUsage !== false &&
+                this.streamUsage !== false &&
                 options.streamUsage !== false
             ) {
                 usageMetadata = convertUsageMetadata(response.usageMetadata)

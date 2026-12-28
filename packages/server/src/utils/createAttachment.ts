@@ -2,6 +2,8 @@ import { Request } from 'express'
 import * as path from 'path'
 import {
     addArrayFilesToStorage,
+    checkPdfSize,
+    loadPdf,
     getFileFromUpload,
     IDocument,
     mapExtToInputField,
@@ -27,6 +29,29 @@ import { StatusCodes } from 'http-status-codes'
  * @param {Request} req
  */
 export const createFileAttachment = async (req: Request) => {
+    const controller = new AbortController()
+    const cancel = () => controller.abort()
+    const uploads = (req.files as Express.Multer.File[]) || []
+    const temporary = new Set(uploads.map((file) => file.path ?? file.key).filter(Boolean))
+    req.once('aborted', cancel)
+    req.res?.once('close', cancel)
+    if (req.aborted || req.res?.destroyed) cancel()
+    try {
+        return await processAttachments(req, controller.signal, temporary)
+    } finally {
+        req.off('aborted', cancel)
+        req.res?.off('close', cancel)
+        for (const key of temporary) {
+            try {
+                await removeSpecificFileFromUpload(key)
+            } catch {
+                logger.warn('An attachment temporary file requires cleanup')
+            }
+        }
+    }
+}
+
+const processAttachments = async (req: Request, signal: AbortSignal, temporary: Set<string>) => {
     const appServer = getRunningExpressApp()
 
     const chatflowid = req.params.chatflowId
@@ -74,7 +99,7 @@ export const createFileAttachment = async (req: Request) => {
     }
 
     // Parse chatbot configuration to get file upload settings
-    let pdfConfig = {
+    const pdfConfig = {
         usage: 'perPage',
         legacyBuild: false
     }
@@ -127,7 +152,7 @@ export const createFileAttachment = async (req: Request) => {
     const files = (req.files as Express.Multer.File[]) || []
     const fileAttachments = []
     if (files.length) {
-        const isBase64 = req.body.base64
+        const isBase64 = req.body.base64 === true || req.body.base64 === 'true' || req.body.base64 === '1'
         for (const file of files) {
             if (!allowedFileTypes.length) {
                 throw new InternalFlowiseError(
@@ -149,9 +174,22 @@ export const createFileAttachment = async (req: Request) => {
             // This addresses the vulnerability (CVE-2025-61687)
             validateFileMimeTypeAndExtensionMatch(file.originalname, file.mimetype)
 
+            signal.throwIfAborted()
+            const isPdf = file.mimetype === 'application/pdf' || path.extname(file.originalname).toLowerCase() === '.pdf'
+            if (isPdf) checkPdfSize(file.size)
             await checkStorage(orgId, subscriptionId, appServer.usageCacheManager)
 
             const fileBuffer = await getFileFromUpload(file.path ?? file.key)
+            // Parse before a PDF is committed. A rejected upload cannot replace an earlier file.
+            let pdfText: string | undefined
+            if (isPdf) {
+                checkPdfSize(fileBuffer.byteLength)
+                if (!isBase64) {
+                    const docs = await loadPdf(fileBuffer, { ...pdfConfig, signal })
+                    pdfText = docs.map((doc) => doc.pageContent).join('\n')
+                }
+            }
+            signal.throwIfAborted()
             const fileNames: string[] = []
             // Address file name with special characters: https://github.com/expressjs/multer/issues/1104
             file.originalname = Buffer.from(file.originalname, 'latin1').toString('utf8')
@@ -181,6 +219,7 @@ export const createFileAttachment = async (req: Request) => {
             }
 
             await removeSpecificFileFromUpload(file.path ?? file.key)
+            temporary.delete(file.path ?? file.key)
 
             // Track sanitized filename for cleanup if processing fails
             const sanitizedFilename = fileNames.length > 0 ? fileNames[0] : undefined
@@ -193,16 +232,12 @@ export const createFileAttachment = async (req: Request) => {
                     outputs: { output: 'document' }
                 }
 
-                // Apply PDF specific configuration if this is a PDF file
-                if (fileInputField === 'pdfFile') {
-                    nodeData.inputs.usage = pdfConfig.usage
-                    nodeData.inputs.legacyBuild = pdfConfig.legacyBuild as unknown as string
-                }
-
                 let content = ''
 
                 if (isBase64) {
                     content = fileBuffer.toString('base64')
+                } else if (pdfText !== undefined) {
+                    content = pdfText
                 } else {
                     const documents: IDocument[] = await fileLoaderNodeInstance.init(nodeData, '', options)
                     content = documents.map((doc) => doc.pageContent).join('\n')

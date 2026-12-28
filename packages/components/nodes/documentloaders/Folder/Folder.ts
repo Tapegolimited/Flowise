@@ -1,12 +1,12 @@
 import { omit } from 'lodash'
-import { INode, INodeData, INodeOutputsValue, INodeParams } from '../../../src/Interface'
+import { ICommonObject, INode, INodeData, INodeOutputsValue, INodeParams } from '../../../src/Interface'
 import { TextSplitter } from '@langchain/textsplitters'
 import { TextLoader } from '@langchain/classic/document_loaders/fs/text'
 import { DirectoryLoader } from '@langchain/classic/document_loaders/fs/directory'
 import { JSONLinesLoader, JSONLoader } from '@langchain/classic/document_loaders/fs/json'
 import { CSVLoader } from '@langchain/community/document_loaders/fs/csv'
-import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf'
-import { DocxLoader } from '@langchain/community/document_loaders/fs/docx'
+import { PdfPathLoader } from '../../../src/pdfSource'
+import { DocxLoader } from '../../../src/docxLoader'
 import { LoadOfSheet } from '../MicrosoftExcel/ExcelLoader'
 import { PowerpointLoader } from '../MicrosoftPowerpoint/PowerpointLoader'
 import { handleEscapeCharacters } from '../../../src/utils'
@@ -116,7 +116,7 @@ class Folder_DocumentLoaders implements INode {
         ]
     }
 
-    async init(nodeData: INodeData): Promise<any> {
+    async init(nodeData: INodeData, _?: string, options: ICommonObject = {}): Promise<any> {
         const textSplitter = nodeData.inputs?.textSplitter as TextSplitter
         const folderPath = nodeData.inputs?.folderPath as string
         const metadata = nodeData.inputs?.metadata
@@ -154,12 +154,7 @@ class Folder_DocumentLoaders implements INode {
                 '.docx': (path) => new DocxLoader(path),
                 '.ppt': (path) => new PowerpointLoader(path),
                 '.pptx': (path) => new PowerpointLoader(path),
-                '.pdf': (path) =>
-                    pdfUsage === 'perFile'
-                        ? // @ts-ignore
-                          new PDFLoader(path, { splitPages: false, pdfjs: () => import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js') })
-                        : // @ts-ignore
-                          new PDFLoader(path, { pdfjs: () => import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js') }),
+                '.pdf': (path) => new PdfPathLoader(path, { usage: pdfUsage, signal: options.signal?.signal ?? options.signal }),
                 '.aspx': (path) => new TextLoader(path),
                 '.asp': (path) => new TextLoader(path),
                 '.cpp': (path) => new TextLoader(path), // C++

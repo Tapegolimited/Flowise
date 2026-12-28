@@ -1,11 +1,9 @@
-jest.mock('@langchain/google-genai', () => ({ ChatGoogleGenerativeAI: class {} }))
-
 import { AIMessage, HumanMessage, SystemMessage, ToolMessage } from '@langchain/core/messages'
 import { ChatGoogleGenerativeAI } from './FlowiseChatGoogleGenerativeAI'
 
 const budget = { contextWindowTokens: 1000, marginTokens: 100, timeoutMs: 50 }
 const syntheticResponse = {
-    candidates: [{ content: { role: 'model', parts: [{ text: 'Synthetic tutor answer.' }] } }],
+    candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: 'Synthetic tutor answer.' }] } }],
     usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 2, totalTokenCount: 12 }
 }
 
@@ -16,6 +14,7 @@ function modelFixture(enabled: boolean, streaming = false, totalTokens = 10): an
     instance._isMultimodalModel = true
     instance.useSystemInstruction = true
     instance.streaming = streaming
+    instance.requireFinishSignal = true
     instance.client = {
         model: 'models/gemini-synthetic-test',
         generationConfig: { maxOutputTokens: 200 },

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useContext } from 'react'
 import { useParams } from 'react-router-dom'
 import { useSelector, useDispatch } from 'react-redux'
 import { cloneDeep } from 'lodash'
-import showdown from 'showdown'
+import { generatedInstructionHtml } from '../../utils/generatedInstruction.mjs'
 import parser from 'html-react-parser'
 
 // material-ui
@@ -116,13 +116,6 @@ const StyledPopper = styled(Popper)({
             margin: 10
         }
     }
-})
-
-const markdownConverter = new showdown.Converter({
-    simplifiedAutoLink: true,
-    strikethrough: true,
-    tables: true,
-    tasklists: true
 })
 
 // ===========================|| NodeInputHandler ||=========================== //
@@ -1634,7 +1627,7 @@ const NodeInputHandler = ({
                 onConfirm={(generatedInstruction) => {
                     try {
                         if (inputParam?.acceptVariable && window.location.href.includes('v2/agentcanvas')) {
-                            const htmlContent = markdownConverter.makeHtml(generatedInstruction)
+                            const htmlContent = generatedInstructionHtml(generatedInstruction)
                             data.inputs[inputParam.name] = htmlContent
                         } else {
                             data.inputs[inputParam.name] = generatedInstruction

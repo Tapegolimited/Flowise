@@ -1,3 +1,4 @@
+import { singleAttemptModel } from '../../../src/modelTransport'
 import { observeChatModel } from '../../../src/posthogAi'
 import { ChatOpenAI as LangchainChatOpenAI, ChatOpenAIFields } from '@langchain/openai'
 import { BaseCache } from '@langchain/core/caches'
@@ -186,6 +187,7 @@ class ChatOpenRouter_ChatModels implements INode {
             }
         }
 
+        if (singleAttemptModel(modelName)) obj.maxRetries = 0
         const model = new ChatOpenRouter(nodeData.id, obj)
         observeChatModel(model, 'openrouter', modelName)
         model.setMultiModalOption(multiModalOption)

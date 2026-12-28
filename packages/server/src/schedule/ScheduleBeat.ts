@@ -16,7 +16,7 @@ import { ScheduleQueue } from '../queue/ScheduleQueue'
 import { QueueManager } from '../queue/QueueManager'
 import { executeScheduleJob } from './ScheduleExecutor'
 import scheduleService from '../services/schedule'
-import { expandCronLForNodeCron, cronDomMatchesNow } from '../services/schedule/utils'
+import { expandCronLForNodeCron, cronDomMatchesNow, validateCronExpression } from '../services/schedule/utils'
 import { MODE } from '../Interface'
 import logger from '../utils/logger'
 import cron, { ScheduledTask } from 'node-cron'
@@ -173,6 +173,10 @@ export class ScheduleBeat {
 
         const tz = record.timezone ?? 'UTC'
 
+        if (!validateCronExpression(record.cronExpression, tz).valid) {
+            logger.warn(`[ScheduleBeat]: Skipping invalid schedule ${record.id}`)
+            return
+        }
         const { expression: nodeCronExpression, hasL } = expandCronLForNodeCron(record.cronExpression)
 
         if (!cron.validate(nodeCronExpression)) {

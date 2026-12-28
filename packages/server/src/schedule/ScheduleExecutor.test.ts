@@ -169,6 +169,15 @@ describe('executeScheduleJob — record not found', () => {
 // ─── executeScheduleJob: record disabled branch ───────────────────────────────
 
 describe('executeScheduleJob — record disabled', () => {
+    it('skips already queued jobs if the stored schedule is invalid', async () => {
+        mockFindOneBy.mockResolvedValue(makeRecord({ cronExpression: ' '.repeat(1025) + '0 9 * * *' }))
+        const onRecordNotFoundOrDisabled = jest.fn()
+        expect(await executeScheduleJob(mockCtx, 'rec-1', { onRecordNotFoundOrDisabled })).toBeUndefined()
+        expect(onRecordNotFoundOrDisabled).toHaveBeenCalledWith('rec-1')
+        expect(scheduleService.createTriggerLog).toHaveBeenCalledWith(expect.objectContaining({ status: ScheduleTriggerStatus.SKIPPED }))
+        expect(executeAgentFlow).not.toHaveBeenCalled()
+    })
+
     it('returns undefined when the record is disabled', async () => {
         mockFindOneBy.mockResolvedValue(makeRecord({ enabled: false }))
 

@@ -143,10 +143,11 @@ class ConversationChain_Chains implements INode {
         if (shouldStreamResponse) {
             const handler = new CustomChainHandler(sseStreamer, chatId)
             callbacks.push(handler)
-            res = await chain.invoke({ input }, { callbacks })
-        } else {
-            res = await chain.invoke({ input }, { callbacks })
         }
+        const signal: AbortSignal | undefined = options.guardedSignal
+        signal?.throwIfAborted()
+        res = await chain.invoke({ input }, { callbacks, ...(signal && { signal }) })
+        signal?.throwIfAborted()
 
         await memory.addChatMessages(
             [

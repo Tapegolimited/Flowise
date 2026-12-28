@@ -24,6 +24,8 @@ import { Prometheus } from './metrics/Prometheus'
 import errorHandlerMiddleware from './middlewares/errors'
 import { NodesPool } from './NodesPool'
 import { QueueManager } from './queue/QueueManager'
+import { guardedServer } from './security/Origin'
+import { loadPolicy } from './security/OriginPolicy'
 import { ScheduleBeat } from './schedule/ScheduleBeat'
 import { RedisEventSubscriber } from './queue/RedisEventSubscriber'
 import { initWebhookListenerRegistry } from './services/webhook-listener'
@@ -167,6 +169,8 @@ export class App {
             logger.info('🎉 [server]: All initialization steps completed successfully!')
         } catch (error) {
             logger.error('❌ [server]: Error during Data Source initialization:', error)
+            // A partially initialized instance must never accept traffic.
+            throw error
         }
     }
 
@@ -222,7 +226,10 @@ export class App {
         this.app.use(sanitizeMiddleware)
 
         const denylistURLs = process.env.DENYLIST_URLS ? process.env.DENYLIST_URLS.split(',') : []
-        const whitelistURLs = WHITELIST_URLS.filter((url) => !denylistURLs.includes(url))
+        const guarded = process.env.FLOWISE_ORIGIN_POLICY_FILE !== undefined
+        // Only prediction performs its own native graph-key validation. In particular,
+        // abort needs the usual workspace identity before its permission middleware.
+        const whitelistURLs = WHITELIST_URLS.filter((url) => !denylistURLs.includes(url) && (!guarded || url === '/api/v1/prediction/'))
         const URL_CASE_INSENSITIVE_REGEX: RegExp = /\/api\/v1\//i
         const URL_CASE_SENSITIVE_REGEX: RegExp = /\/api\/v1\//
 
@@ -257,6 +264,20 @@ export class App {
                             return res.status(401).json({ error: 'Unauthorized Access' })
                         }
 
+                        if (guarded) {
+                            const graph = req.get('x-flowise-graph')
+                            if (
+                                !graph ||
+                                req.get('x-flowise-workspace') !== apiKey.workspaceId ||
+                                (graph !== 'operator' &&
+                                    !(await this.AppDataSource.getRepository(ChatFlow).existsBy({
+                                        id: graph,
+                                        workspaceId: apiKey.workspaceId
+                                    })))
+                            ) {
+                                return res.status(403).json({ error: 'Forbidden' })
+                            }
+                        }
                         // Find workspace
                         const workspace = await this.AppDataSource.getRepository(Workspace).findOne({
                             where: { id: apiKey.workspaceId }
@@ -299,6 +320,15 @@ export class App {
                 next()
             }
         })
+
+        if (guarded) {
+            this.app.use((req, res, next) => {
+                if (req.user && req.user.activeWorkspaceId !== req.get('x-flowise-workspace')) {
+                    return res.status(403).json({ error: 'Forbidden' })
+                }
+                next()
+            })
+        }
 
         // this is for SSO and must be after the JWT cookie middleware
         await this.identityManager.initializeSSO(this.app)
@@ -398,11 +428,18 @@ export async function start(): Promise<void> {
 
     const host = process.env.HOST
     const port = parseInt(process.env.PORT || '', 10) || 3000
-    const server = http.createServer(serverApp.app)
+    const native = http.createServer(serverApp.app)
+    const policyFile = process.env.FLOWISE_ORIGIN_POLICY_FILE
+    const policy = policyFile === undefined ? undefined : loadPolicy(policyFile)
+    if (policy && (process.env.DEBUG === 'true' || ['verbose', 'debug', 'silly'].includes(process.env.LOG_LEVEL || ''))) {
+        throw new Error('Origin policy requires non-verbose logging')
+    }
+    if (policy && process.env.MODE === MODE.QUEUE) throw new Error('Origin policy requires a single local process')
 
     await serverApp.initDatabase()
     await serverApp.config()
 
+    const server = policy !== undefined ? await guardedServer(native, policy) : native
     server.listen(port, host, () => {
         logger.info(`⚡️ [server]: Flowise Server is listening at ${host ? 'http://' + host : ''}:${port}`)
     })

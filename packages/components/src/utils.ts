@@ -66,14 +66,12 @@ export const availableDependencies = [
     '@gomomento/sdk',
     '@gomomento/sdk-core',
     '@google-ai/generativelanguage',
-    '@google/generative-ai',
     '@huggingface/inference',
     '@langchain/anthropic',
     '@langchain/aws',
     '@langchain/cohere',
     '@langchain/community',
     '@langchain/core',
-    '@langchain/google-genai',
     '@langchain/google-vertexai',
     '@langchain/groq',
     '@langchain/langgraph',
@@ -103,15 +101,12 @@ export const availableDependencies = [
     'langchain',
     'langfuse',
     'langsmith',
-    'langwatch',
     'linkifyjs',
     'lunary',
     'mammoth',
     'node-html-markdown',
     'notion-to-md',
     'openai',
-    'pdf-parse',
-    'pdfjs-dist',
     'replicate',
     'srt-parser-2',
     'weaviate-client'
@@ -1603,6 +1598,11 @@ export const executeJavaScriptCode = async (
         nodeVMOptions?: ICommonObject
     } = {}
 ): Promise<any> => {
+    // The signed-ingress trial has no approved production execution bindings. Never
+    // fall through to NodeVM or select a remote processor just because a key exists.
+    if (process.env.FLOWISE_ORIGIN_POLICY_FILE !== undefined || process.env.FLOWISE_QUARANTINE_CUSTOM_CODE === 'true') {
+        throw new Error('Custom code requires a separately approved execution binding')
+    }
     const { timeout = 300000, useSandbox = true, streamOutput, libraries = [], nodeVMOptions = {} } = options
     const shouldUseE2BSandbox = useSandbox && process.env.E2B_APIKEY
 

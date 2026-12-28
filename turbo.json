@@ -1,13 +1,23 @@
 {
     "$schema": "https://turbo.build/schema.json",
-    "pipeline": {
+    "remoteCache": {
+        "enabled": false
+    },
+    "globalPassThroughEnv": ["CI", "HOME", "NODE_OPTIONS", "TMPDIR", "TEMP", "TMP", "TZ", "DISABLE_FLOWISE_TELEMETRY"],
+    "tasks": {
         "build": {
             "dependsOn": ["^build"],
-            "outputs": ["dist/**"]
+            "outputs": ["dist/**", "build/**"],
+            "env": ["NODE_ENV", "VITE_API_BASE_URL", "VITE_UI_BASE_URL"]
         },
-        "test": {},
-        "test:coverage": {},
+        "test": {
+            "cache": false
+        },
+        "test:coverage": {
+            "cache": false
+        },
         "dev": {
+            "persistent": true,
             "cache": false
         }
     }

@@ -8,12 +8,12 @@ import { RunTree, RunTreeConfig, Client as LangsmithClient } from 'langsmith'
 import { Langfuse, LangfuseTraceClient, LangfuseSpanClient, LangfuseGenerationClient } from 'langfuse'
 import { LangChainInstrumentation } from '@arizeai/openinference-instrumentation-langchain'
 import { Metadata } from '@grpc/grpc-js'
-import opentelemetry, { Span, SpanStatusCode } from '@opentelemetry/api'
+import opentelemetry, { Span, SpanStatusCode, type Tracer } from '@opentelemetry/api'
 import { OTLPTraceExporter as GrpcOTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc'
 import { OTLPTraceExporter as ProtoOTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto'
 import { registerInstrumentations } from '@opentelemetry/instrumentation'
-import { Resource } from '@opentelemetry/resources'
-import { SimpleSpanProcessor, Tracer } from '@opentelemetry/sdk-trace-base'
+import { resourceFromAttributes } from '@opentelemetry/resources'
+import { SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base'
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node'
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions'
 import { BaseCallbackHandler, NewTokenIndices, HandleLLMNewTokenCallbackFields } from '@langchain/core/callbacks/base'
@@ -29,7 +29,6 @@ import { applyEnvTracingProviders, tracingEnvEnabled } from './tracingEnv'
 import { EvaluationRunTracer } from '../evaluation/EvaluationRunTracer'
 import { EvaluationRunTracerLlama } from '../evaluation/EvaluationRunTracerLlama'
 import { ICommonObject, IDatabaseEntity, INodeData, IServerSideEventStreamer } from './Interface'
-import { LangWatch, LangWatchSpan, LangWatchTrace, autoconvertTypedValues } from 'langwatch'
 import { DataSource } from 'typeorm'
 import { ChatGenerationChunk } from '@langchain/core/outputs'
 import { AIMessageChunk, BaseMessageLike } from '@langchain/core/messages'
@@ -60,14 +59,14 @@ function getArizeTracer(options: ArizeTracerOptions): Tracer | undefined {
             metadata
         })
         const tracerProvider = new NodeTracerProvider({
-            resource: new Resource({
+            spanProcessors: [new SimpleSpanProcessor(traceExporter)],
+            resource: resourceFromAttributes({
                 [ATTR_SERVICE_NAME]: options.projectName,
                 [ATTR_SERVICE_VERSION]: '1.0.0',
                 [SEMRESATTRS_PROJECT_NAME]: options.projectName,
                 model_id: options.projectName
             })
         })
-        tracerProvider.addSpanProcessor(new SimpleSpanProcessor(traceExporter))
         if (options.enableCallback) {
             registerInstrumentations({
                 instrumentations: []
@@ -115,13 +114,13 @@ export function getPhoenixTracer(options: PhoenixTracerOptions): Tracer | undefi
             headers: exporterHeaders
         })
         const tracerProvider = new NodeTracerProvider({
-            resource: new Resource({
+            spanProcessors: [new SimpleSpanProcessor(traceExporter)],
+            resource: resourceFromAttributes({
                 [ATTR_SERVICE_NAME]: options.projectName,
                 [ATTR_SERVICE_VERSION]: '1.0.0',
                 [SEMRESATTRS_PROJECT_NAME]: options.projectName
             })
         })
-        tracerProvider.addSpanProcessor(new SimpleSpanProcessor(traceExporter))
         if (options.enableCallback) {
             registerInstrumentations({
                 instrumentations: []
@@ -159,13 +158,13 @@ function getOpikTracer(options: OpikTracerOptions): Tracer | undefined {
             }
         })
         const tracerProvider = new NodeTracerProvider({
-            resource: new Resource({
+            spanProcessors: [new SimpleSpanProcessor(traceExporter)],
+            resource: resourceFromAttributes({
                 [ATTR_SERVICE_NAME]: options.projectName,
                 [ATTR_SERVICE_VERSION]: '1.0.0',
                 [SEMRESATTRS_PROJECT_NAME]: options.projectName
             })
         })
-        tracerProvider.addSpanProcessor(new SimpleSpanProcessor(traceExporter))
         if (options.enableCallback) {
             registerInstrumentations({
                 instrumentations: []
@@ -522,6 +521,8 @@ export const additionalCallbacks = async (nodeData: INodeData, options: ICommonO
         const callbacks: any = []
 
         for (const provider in analytic) {
+            // Keep imported configurations readable without consulting a retired provider's credentials.
+            if (provider === 'langWatch') continue
             const providerStatus = analytic[provider].status as boolean
             if (providerStatus) {
                 const credentialData =
@@ -596,26 +597,6 @@ export const additionalCallbacks = async (nodeData: INodeData, options: ICommonO
                         const evaluationHandler = new EvaluationRunTracer(options.evaluationRunId)
                         callbacks.push(evaluationHandler)
                     }
-                } else if (provider === 'langWatch') {
-                    const langWatchApiKey = getCredentialParam('langWatchApiKey', credentialData, nodeData)
-                    const langWatchEndpoint = getCredentialParam('langWatchEndpoint', credentialData, nodeData)
-
-                    const langwatch = new LangWatch({
-                        apiKey: langWatchApiKey,
-                        endpoint: langWatchEndpoint
-                    })
-
-                    const trace = langwatch.getTrace()
-
-                    if (nodeData?.inputs?.analytics?.langWatch) {
-                        trace.update({
-                            metadata: {
-                                ...nodeData?.inputs?.analytics?.langWatch
-                            }
-                        })
-                    }
-
-                    callbacks.push(trace.getLangChainCallback())
                 } else if (provider === 'arize') {
                     const arizeApiKey = getCredentialParam('arizeApiKey', credentialData, nodeData)
                     const arizeSpaceId = getCredentialParam('arizeSpaceId', credentialData, nodeData)
@@ -781,6 +762,8 @@ export class AnalyticHandler {
             const initial = hasAnalyticsConfig ? JSON.parse(this.options.analytic) : {}
             const { analytic, envCredentials } = applyEnvTracingProviders(initial)
             for (const provider in analytic) {
+                // Keep imported configurations readable without consulting a retired provider's credentials.
+                if (provider === 'langWatch') continue
                 const providerStatus = analytic[provider].status as boolean
                 if (providerStatus) {
                     const credentialData =
@@ -845,16 +828,6 @@ export class AnalyticHandler {
             })
 
             this.handlers['lunary'] = { client: lunary }
-        } else if (provider === 'langWatch') {
-            const langWatchApiKey = getCredentialParam('langWatchApiKey', credentialData, this.nodeData)
-            const langWatchEndpoint = getCredentialParam('langWatchEndpoint', credentialData, this.nodeData)
-
-            const langwatch = new LangWatch({
-                apiKey: langWatchApiKey,
-                endpoint: langWatchEndpoint
-            })
-
-            this.handlers['langWatch'] = { client: langwatch }
         } else if (provider === 'arize') {
             const arizeApiKey = getCredentialParam('arizeApiKey', credentialData, this.nodeData)
             const arizeSpaceId = getCredentialParam('arizeSpaceId', credentialData, this.nodeData)
@@ -1017,33 +990,6 @@ export class AnalyticHandler {
             }
         }
 
-        if (Object.prototype.hasOwnProperty.call(this.handlers, 'langWatch')) {
-            let langwatchTrace: LangWatchTrace
-
-            if (!parentIds || !Object.keys(parentIds).length) {
-                const langwatch: LangWatch = this.handlers['langWatch'].client
-                langwatchTrace = langwatch.getTrace({
-                    name,
-                    metadata: { tags: ['openai-assistant'], threadId: this.options.chatId },
-                    ...this.nodeData?.inputs?.analytics?.langWatch
-                })
-            } else {
-                langwatchTrace = this.handlers['langWatch'].trace[parentIds['langWatch']]
-            }
-
-            if (langwatchTrace) {
-                const span = langwatchTrace.startSpan({
-                    name,
-                    type: 'chain',
-                    input: autoconvertTypedValues(input)
-                })
-                this.handlers['langWatch'].trace = { [langwatchTrace.traceId]: langwatchTrace }
-                this.handlers['langWatch'].span = { [span.spanId]: span }
-                returnIds['langWatch'].trace = langwatchTrace.traceId
-                returnIds['langWatch'].span = span.spanId
-            }
-        }
-
         if (Object.prototype.hasOwnProperty.call(this.handlers, 'arize')) {
             const tracer: Tracer | undefined = this.handlers['arize'].client
             let rootSpan: Span | undefined = this.handlers['arize'].rootSpan
@@ -1195,15 +1141,6 @@ export class AnalyticHandler {
             }
         }
 
-        if (Object.prototype.hasOwnProperty.call(this.handlers, 'langWatch')) {
-            const span: LangWatchSpan | undefined = this.handlers['langWatch'].span[returnIds['langWatch'].span]
-            if (span) {
-                span.end({
-                    output: autoconvertTypedValues(output)
-                })
-            }
-        }
-
         if (Object.prototype.hasOwnProperty.call(this.handlers, 'arize')) {
             const chainSpan: Span | undefined = this.handlers['arize'].chainSpan[returnIds['arize'].chainSpan]
             if (chainSpan) {
@@ -1284,15 +1221,6 @@ export class AnalyticHandler {
                 await monitor.trackEvent('chain', 'end', {
                     runId: chainEventId,
                     output: error
-                })
-            }
-        }
-
-        if (Object.prototype.hasOwnProperty.call(this.handlers, 'langWatch')) {
-            const span: LangWatchSpan | undefined = this.handlers['langWatch'].span[returnIds['langWatch'].span]
-            if (span) {
-                span.end({
-                    error
                 })
             }
         }
@@ -1381,18 +1309,6 @@ export class AnalyticHandler {
                 })
                 this.handlers['lunary'].llmEvent = { [runId]: runId }
                 returnIds['lunary'].llmEvent = runId
-            }
-        }
-
-        if (Object.prototype.hasOwnProperty.call(this.handlers, 'langWatch')) {
-            const trace: LangWatchTrace | undefined = this.handlers['langWatch'].trace[parentIds['langWatch'].trace]
-            if (trace) {
-                const span = trace.startLLMSpan({
-                    name,
-                    input: autoconvertTypedValues(input)
-                })
-                this.handlers['langWatch'].span = { [span.spanId]: span }
-                returnIds['langWatch'].span = span.spanId
             }
         }
 
@@ -1580,26 +1496,6 @@ export class AnalyticHandler {
             }
         }
 
-        if (Object.prototype.hasOwnProperty.call(this.handlers, 'langWatch')) {
-            const span: LangWatchSpan | undefined = this.handlers['langWatch'].span[returnIds['langWatch'].span]
-            if (span) {
-                const endPayload: ICommonObject = {
-                    output: autoconvertTypedValues(outputText)
-                }
-                // Add metrics if usage available
-                if (usageMetadata) {
-                    endPayload.metrics = {
-                        promptTokens: usageMetadata.input_tokens,
-                        completionTokens: usageMetadata.output_tokens
-                    }
-                }
-                if (modelName) {
-                    endPayload.model = modelName
-                }
-                span.end(endPayload)
-            }
-        }
-
         if (Object.prototype.hasOwnProperty.call(this.handlers, 'arize')) {
             this._endOtelSpan('arize', returnIds, outputText, usageMetadata, modelName)
         }
@@ -1643,15 +1539,6 @@ export class AnalyticHandler {
                 await monitor.trackEvent('llm', 'end', {
                     runId: llmEventId,
                     output: error
-                })
-            }
-        }
-
-        if (Object.prototype.hasOwnProperty.call(this.handlers, 'langWatch')) {
-            const span: LangWatchSpan | undefined = this.handlers['langWatch'].span[returnIds['langWatch'].span]
-            if (span) {
-                span.end({
-                    error
                 })
             }
         }
@@ -1740,19 +1627,6 @@ export class AnalyticHandler {
                 })
                 this.handlers['lunary'].toolEvent = { [runId]: runId }
                 returnIds['lunary'].toolEvent = runId
-            }
-        }
-
-        if (Object.prototype.hasOwnProperty.call(this.handlers, 'langWatch')) {
-            const trace: LangWatchTrace | undefined = this.handlers['langWatch'].trace[parentIds['langWatch'].trace]
-            if (trace) {
-                const span = trace.startSpan({
-                    name,
-                    type: 'tool',
-                    input: autoconvertTypedValues(input)
-                })
-                this.handlers['langWatch'].span = { [span.spanId]: span }
-                returnIds['langWatch'].span = span.spanId
             }
         }
 
@@ -1850,15 +1724,6 @@ export class AnalyticHandler {
             }
         }
 
-        if (Object.prototype.hasOwnProperty.call(this.handlers, 'langWatch')) {
-            const span: LangWatchSpan | undefined = this.handlers['langWatch'].span[returnIds['langWatch'].span]
-            if (span) {
-                span.end({
-                    output: autoconvertTypedValues(output)
-                })
-            }
-        }
-
         if (Object.prototype.hasOwnProperty.call(this.handlers, 'arize')) {
             const toolSpan: Span | undefined = this.handlers['arize'].toolSpan[returnIds['arize'].toolSpan]
             if (toolSpan) {
@@ -1920,15 +1785,6 @@ export class AnalyticHandler {
                 await monitor.trackEvent('tool', 'end', {
                     runId: toolEventId,
                     output: error
-                })
-            }
-        }
-
-        if (Object.prototype.hasOwnProperty.call(this.handlers, 'langWatch')) {
-            const span: LangWatchSpan | undefined = this.handlers['langWatch'].span[returnIds['langWatch'].span]
-            if (span) {
-                span.end({
-                    error
                 })
             }
         }

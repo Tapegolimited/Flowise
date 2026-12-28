@@ -277,6 +277,7 @@ export class SSEStreamer implements IServerSideEventStreamer {
     }
 
     streamErrorEvent(chatId: string, msg: string) {
+        if (process.env.FLOWISE_ORIGIN_POLICY_FILE !== undefined) msg = 'Service unavailable'
         if (msg.includes('401 Incorrect API key provided'))
             msg = '401 Unauthorized – check your API key and ensure it has access to the requested model.'
         const clientResponse = {

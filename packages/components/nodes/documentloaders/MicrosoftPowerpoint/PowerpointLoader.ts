@@ -1,6 +1,6 @@
 import { Document } from '@langchain/core/documents'
 import { BufferLoader } from '@langchain/classic/document_loaders/fs/buffer'
-import { parseOfficeAsync } from 'officeparser'
+import { officeText } from '../../../src/officeText'
 
 /**
  * Document loader that uses officeparser to load PowerPoint documents.
@@ -31,30 +31,24 @@ export class PowerpointLoader extends BufferLoader {
             { name: 'documentType', description: 'Type of document', type: 'string' }
         ]
 
-        try {
-            // Use officeparser to extract text from PowerPoint
-            const data = await parseOfficeAsync(raw)
+        const data = await officeText(raw, 'pptx')
 
-            if (typeof data === 'string' && data.trim()) {
-                // Split content by common slide separators or use the entire content as one document
-                const slides = this.splitIntoSlides(data)
+        if (typeof data === 'string' && data.trim()) {
+            // Split content by common slide separators or use the entire content as one document
+            const slides = this.splitIntoSlides(data)
 
-                slides.forEach((slideContent, index) => {
-                    if (slideContent.trim()) {
-                        result.push({
-                            pageContent: slideContent.trim(),
-                            metadata: {
-                                slideNumber: index + 1,
-                                documentType: 'powerpoint',
-                                ...metadata
-                            }
-                        })
-                    }
-                })
-            }
-        } catch (error) {
-            console.error('Error parsing PowerPoint file:', error)
-            throw new Error(`Failed to parse PowerPoint file: ${error instanceof Error ? error.message : 'Unknown error'}`)
+            slides.forEach((slideContent, index) => {
+                if (slideContent.trim()) {
+                    result.push({
+                        pageContent: slideContent.trim(),
+                        metadata: {
+                            slideNumber: index + 1,
+                            documentType: 'powerpoint',
+                            ...metadata
+                        }
+                    })
+                }
+            })
         }
 
         return result

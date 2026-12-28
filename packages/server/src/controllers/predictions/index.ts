@@ -65,30 +65,39 @@ const createPrediction = async (req: Request, res: Response, next: NextFunction)
                     req.body.chatId = chatId
                 }
                 const isQueueMode = process.env.MODE === MODE.QUEUE
-                try {
+                const guarded = process.env.FLOWISE_ORIGIN_POLICY_FILE !== undefined
+                let opened = false
+                const startStream = () => {
                     sseStreamer.addExternalClient(chatId, res)
+                    opened = true
                     res.setHeader('Content-Type', 'text/event-stream')
                     res.setHeader('Cache-Control', 'no-cache')
                     res.setHeader('Connection', 'keep-alive')
                     res.setHeader('X-Accel-Buffering', 'no') //nginx config: https://serverfault.com/a/801629
                     res.flushHeaders()
-
+                }
+                try {
+                    if (!guarded) startStream()
                     if (isQueueMode) {
                         await getRunningExpressApp().redisSubscriber.subscribe(chatId)
                     }
 
-                    const apiResponse = await predictionsServices.buildChatflow(req)
+                    const apiResponse = guarded
+                        ? await predictionsServices.buildChatflow(req, undefined, startStream)
+                        : await predictionsServices.buildChatflow(req)
                     sseStreamer.streamMetadataEvent(apiResponse.chatId, apiResponse)
                 } catch (error) {
-                    if (chatId) {
-                        sseStreamer.streamErrorEvent(chatId, getErrorMessage(error))
+                    if (opened && chatId) {
+                        if (guarded && error instanceof InternalFlowiseError && error.statusCode === 499)
+                            sseStreamer.streamAbortEvent(chatId)
+                        else sseStreamer.streamErrorEvent(chatId, getErrorMessage(error))
                     }
                     next(error)
                 } finally {
                     if (isQueueMode && chatId) {
                         await getRunningExpressApp().redisSubscriber.unsubscribe(chatId)
                     }
-                    sseStreamer.removeClient(chatId)
+                    if (opened) sseStreamer.removeClient(chatId)
                 }
             } else {
                 const apiResponse = await predictionsServices.buildChatflow(req)

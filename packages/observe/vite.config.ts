@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => {
             }
         },
         build: {
+            // Preserve the original browser floor across the Vite major upgrade.
+            target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
             lib: {
                 entry: resolve(__dirname, 'src/index.ts'),
                 name: 'FlowiseObserve',

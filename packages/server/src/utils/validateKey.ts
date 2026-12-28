@@ -1,7 +1,7 @@
 import { Request } from 'express'
 import { ChatFlow } from '../database/entities/ChatFlow'
 import { ApiKey } from '../database/entities/ApiKey'
-import { compareKeys } from './apiKey'
+import { compareRequestKey } from './apiKey'
 import apikeyService from '../services/apikey'
 
 /**
@@ -29,7 +29,7 @@ export const validateFlowAPIKey = async (req: Request, chatflow: ChatFlow): Prom
         if (apiKeyWorkSpaceId !== chatflow.workspaceId) return false
 
         const apiSecret = apiKey.apiSecret
-        if (!apiSecret || !compareKeys(apiSecret, suppliedKey)) return false
+        if (!apiSecret || !(await compareRequestKey(apiSecret, suppliedKey))) return false
 
         return true
     } catch (error) {
@@ -57,7 +57,7 @@ export const validateAPIKey = async (req: Request): Promise<{ isValid: boolean; 
         if (!apiKeyWorkSpaceId) return { isValid: false }
 
         const apiSecret = apiKey.apiSecret
-        if (!apiSecret || !compareKeys(apiSecret, suppliedKey)) {
+        if (!apiSecret || !(await compareRequestKey(apiSecret, suppliedKey))) {
             return { isValid: false, apiKey }
         }
 

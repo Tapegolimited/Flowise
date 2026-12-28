@@ -21,7 +21,7 @@ export const isSmtpConfigured = (): boolean => {
 }
 const SENDER_EMAIL = process.env.SENDER_EMAIL
 const SMTP_SECURE = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : true
-const TLS = process.env.ALLOW_UNAUTHORIZED_CERTS ? { rejectUnauthorized: false } : undefined
+const TLS = process.env.ALLOW_UNAUTHORIZED_CERTS === 'true' ? { rejectUnauthorized: false } : undefined
 
 const transporter = nodemailer.createTransport({
     host: SMTP_HOST,

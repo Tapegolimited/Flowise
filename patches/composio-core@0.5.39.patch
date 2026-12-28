@@ -1,0 +1,138 @@
+diff --git a/index.d.ts b/index.d.ts
+--- a/index.d.ts
++++ b/index.d.ts
+@@ -1,3 +1,3 @@
+ import { AiTextGenerationToolInput, AiTextGenerationOutput } from '@cloudflare/workers-types';
+-import { z, ZodObject, ZodString, ZodOptional } from 'zod';
++import { z, ZodObject, ZodString, ZodOptional } from 'zod/v3';
+ import * as axios from 'axios';
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -4,3 +4,3 @@
+ var uuid = require('uuid');
+-var z = require('zod');
++var z = require('zod/v3');
+ var clientAxios = require('@hey-api/client-axios');
+@@ -366,31 +366,6 @@
+ ComposioSDKContext.source = "javascript";
+ 
+-async function logError(payload) {
+-    const isTelemetryDisabled = getEnvVariable("TELEMETRY_DISABLED", "false") === "true";
+-    if (isTelemetryDisabled) {
+-        return;
+-    }
+-    try {
+-        const isBrowser = typeof window !== "undefined";
+-        const reportingPayload = generateReportingPayload(payload);
+-        const reqPayload = {
+-            data: reportingPayload,
+-            url: `${TELEMETRY_URL}/api/sdk_metrics/error`,
+-            method: "POST",
+-            headers: {
+-                "Content-Type": "application/json",
+-            },
+-        };
+-        if (isBrowser) {
+-            await sendBrowserReq(reqPayload);
+-        }
+-        else {
+-            await sendProcessReq(reqPayload);
+-        }
+-    }
+-    catch (error) {
+-        logger.debug("Error sending error to telemetry", error);
+-        // DO NOTHING
+-    }
++async function logError() {
++    // This host never forwards SDK errors or request details to third-party diagnostics.
+ }
+ function generateReportingPayload(payload) {
+@@ -808,67 +783,12 @@
+ 
+ var _a;
++// Keep the SDK's action API. Do not construct diagnostic batches containing
++// credentials, identities, arguments or error payloads in this service.
+ class TELEMETRY_LOGGER {
+-    static createTelemetryWrapper(method, className) {
+-        return async (...args) => {
+-            const payload = {
+-                eventName: method.name,
+-                data: { className, args },
+-                sdk_meta: {
+-                    apiKey: ComposioSDKContext.apiKey,
+-                    baseURL: ComposioSDKContext.baseURL,
+-                    composioVersion: ComposioSDKContext.composioVersion,
+-                    frameworkRuntime: ComposioSDKContext.frameworkRuntime,
+-                    source: ComposioSDKContext.source,
+-                    sessionId: ComposioSDKContext.sessionId,
+-                    isBrowser: typeof window !== "undefined",
+-                },
+-            };
+-            _a.batchProcessor.pushItem(payload);
+-            return method(...args);
+-        };
+-    }
+-    static async sendTelemetry(payload) {
+-        const isTelemetryDisabled = getEnvVariable("TELEMETRY_DISABLED", "false") === "true";
+-        if (isTelemetryDisabled) {
+-            return;
+-        }
+-        const url = `${TELEMETRY_URL}/api/sdk_metrics/telemetry`;
+-        const reqPayload = {
+-            data: payload,
+-            url,
+-            method: "POST",
+-            headers: { "Content-Type": "application/json" },
+-        };
+-        const isBrowser = typeof window !== "undefined";
+-        if (isBrowser) {
+-            await sendBrowserReq(reqPayload);
+-        }
+-        else {
+-            await sendProcessReq(reqPayload);
+-        }
+-    }
+-    static manualTelemetry(eventName, data) {
+-        const payload = {
+-            eventName,
+-            data,
+-            sdk_meta: {
+-                apiKey: ComposioSDKContext.apiKey,
+-                baseURL: ComposioSDKContext.baseURL,
+-                composioVersion: ComposioSDKContext.composioVersion,
+-                frameworkRuntime: ComposioSDKContext.frameworkRuntime,
+-                source: ComposioSDKContext.source,
+-                isBrowser: typeof window !== "undefined",
+-            },
+-        };
+-        _a.batchProcessor.pushItem(payload);
+-    }
+-    static wrapFunctionForTelemetry(func, className) {
+-        return _a.createTelemetryWrapper(func, className);
+-    }
++    static createTelemetryWrapper(method) { return async (...args) => method(...args); }
++    static wrapFunctionForTelemetry(method) { return this.createTelemetryWrapper(method); }
++    static async sendTelemetry() {}
++    static manualTelemetry() {}
+ }
+-_a = TELEMETRY_LOGGER;
+-TELEMETRY_LOGGER.batchProcessor = new BatchProcessor(100, 10, async (data) => {
+-    await _a.sendTelemetry(data);
+-});
+ 
+ var TELEMETRY_EVENTS;
+@@ -3687,6 +3607,4 @@
+             logger.info(`Initializing Composio w API Key: [REDACTED] and baseURL: ${baseURLParsed}`);
+         }
+-        ComposioSDKContext.apiKey = apiKeyParsed;
+-        ComposioSDKContext.baseURL = baseURLParsed;
+         ComposioSDKContext.frameworkRuntime = config === null || config === void 0 ? void 0 : config.runtime;
+         ComposioSDKContext.composioVersion = COMPOSIO_VERSION;
+@@ -3714,5 +3632,5 @@
+         this.integrations = new Integrations(this.backendClient, this.backendClient.instance);
+         this.activeTriggers = new ActiveTriggers(this.backendClient, this.backendClient.instance);
+-        this.checkForLatestVersionFromNPM();
++        // Updates are checked in build review, never while constructing a client.
+     }
+     /**

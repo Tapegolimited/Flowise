@@ -396,6 +396,13 @@ describe('_upsertCronJob', () => {
         expect((beat as any).cronJobs.get('rec-1')).toBe(mockTask)
     })
 
+    it('checks persisted expressions before handing them to node-cron', () => {
+        const beat = ScheduleBeat.getInstance()
+        ;(beat as any)._upsertCronJob(makeRecord({ cronExpression: ' '.repeat(1025) + '0 9 * * *' }))
+        expect(mockCronValidate).not.toHaveBeenCalled()
+        expect(mockCronSchedule).not.toHaveBeenCalled()
+    })
+
     it('skips registration when cron expression is invalid', () => {
         const beat = ScheduleBeat.getInstance()
         mockCronValidate.mockReturnValue(false)

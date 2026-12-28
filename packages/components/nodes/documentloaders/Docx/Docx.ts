@@ -1,7 +1,7 @@
 import { omit } from 'lodash'
 import { ICommonObject, IDocument, INode, INodeData, INodeParams, INodeOutputsValue } from '../../../src/Interface'
 import { TextSplitter } from '@langchain/textsplitters'
-import { DocxLoader } from '@langchain/community/document_loaders/fs/docx'
+import { DocxLoader } from '../../../src/docxLoader'
 import { getFileFromStorage, handleEscapeCharacters } from '../../../src'
 
 class Docx_DocumentLoaders implements INode {

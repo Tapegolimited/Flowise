@@ -14,39 +14,46 @@ jobs:
         strategy:
             matrix:
                 platform: [ubuntu-latest]
-                node-version: [24.15.0]
+                node-version: [24.24.0]
         runs-on: ${{ matrix.platform }}
         env:
             PUPPETEER_SKIP_DOWNLOAD: true
         steps:
             - uses: actions/checkout@v6
-            - uses: pnpm/action-setup@v4
-              with:
-                  version: 10.26.0
+            - uses: pnpm/action-setup@v6
             - name: Use Node.js ${{ matrix.node-version }}
               uses: actions/setup-node@v6
               with:
                   node-version: ${{ matrix.node-version }}
                   cache: 'pnpm'
                   cache-dependency-path: 'pnpm-lock.yaml'
-            - run: pnpm install
+            - run: pnpm install --frozen-lockfile
             - run: pnpm lint
             - run: pnpm build
               env:
                   NODE_OPTIONS: '--max_old_space_size=4096'
-            - run: pnpm test:coverage
+            - run: pnpm test:coverage --concurrency=1 -- --runInBand
+            - name: Exercise the compiled package and boundary contracts
+              run: |
+                  node --test --test-concurrency=1 tests/maintenance-{active-tools,adapters,cli,openai,packaging,parsers,pdf,routing,sandbox-mail,telemetry,integrations,azure,origin,encodings,responses,transport}.cjs
+                  node --test tests/maintenance-instructions.cjs
+                  node tests/maintenance-models.cjs
+                  node tests/maintenance-google.cjs
+                  node --test tests/maintenance-google-session.cjs tests/maintenance-google-aux.cjs
+                  TZ=UTC node tests/maintenance-schedules.cjs
+                  node --test security/check.test.cjs
+            - run: node tests/toby-native-model-budget.cjs
+            - run: node packages/server/test-toby-bound-source-native.cjs
             - name: Cypress install
-              run: pnpm cypress install
-            - name: Install dependencies (Cypress Action)
-              uses: cypress-io/github-action@v7.1.5
-              with:
-                  working-directory: ./
-                  runTests: false
+              run: pnpm --dir packages/server exec cypress install
             - name: Start Flowise for Cypress
               shell: bash
               run: |
                   flowise_log="$RUNNER_TEMP/flowise-cypress-server.log"
-                  pnpm --dir packages/server start > "$flowise_log" 2>&1 &
+                  export DISABLE_FLOWISE_TELEMETRY=true HOST=127.0.0.1
+                  export HOME="$RUNNER_TEMP/flowise-synthetic"
+                  mkdir -p "$HOME"
+                  node packages/server/bin/run start > "$flowise_log" 2>&1 &
                   flowise_pid=$!
                   flowise_deadline=$((SECONDS + 120))
                   while ((SECONDS < flowise_deadline)); do

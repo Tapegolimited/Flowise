@@ -3,6 +3,7 @@ import { getCredentialData } from './utils'
 import OpenAI from 'openai'
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js'
 import { Readable } from 'node:stream'
+import { setTimeout as delay } from 'node:timers/promises'
 import type { ReadableStream } from 'node:stream/web'
 import { safeVisualSpeechText } from './safeVisualSpeechText'
 import { getInworldVoices, streamInworldSpeech } from './inworldTextToSpeech'
@@ -24,20 +25,21 @@ export const convertTextToSpeechStream = async (
     onEnd: () => void
 ): Promise<void> => {
     return new Promise<void>((resolve, reject) => {
-        let streamDestroyed = false
-
         // Handle abort signal early
         if (abortController.signal.aborted) {
             reject(new Error('TTS generation aborted'))
             return
         }
         const speechText = safeVisualSpeechText(text)
+        const abort = () => reject(new Error('TTS generation aborted'))
+        abortController.signal.addEventListener('abort', abort, { once: true })
         const processStream = async () => {
             try {
                 if (textToSpeechConfig) {
                     const credentialId = textToSpeechConfig.credentialId as string
                     const credentialData = await getCredentialData(credentialId ?? '', options)
 
+                    if (abortController.signal.aborted) return
                     switch (textToSpeechConfig.name) {
                         case TextToSpeechType.INWORLD_TTS:
                             await streamInworldSpeech(
@@ -55,7 +57,6 @@ export const convertTextToSpeechStream = async (
                                 onChunk,
                                 onEnd
                             )
-                            resolve()
                             break
 
                         case TextToSpeechType.OPENAI_TTS: {
@@ -98,25 +99,10 @@ export const convertTextToSpeechStream = async (
                                         throw new Error('Failed to get response stream')
                                     }
 
-                                    await new Promise<void>((complete, fail) => {
-                                        void processStreamWithRateLimit(
-                                            stream,
-                                            onChunk,
-                                            onEnd,
-                                            complete,
-                                            fail,
-                                            640,
-                                            20,
-                                            abortController,
-                                            () => {
-                                                streamDestroyed = true
-                                            }
-                                        ).catch(fail)
-                                    })
+                                    await processStreamWithRateLimit(stream, onChunk, onEnd, 20, abortController.signal)
                                 },
                                 { signal: abortController.signal }
                             )
-                            resolve()
                             break
                         }
 
@@ -147,46 +133,24 @@ export const convertTextToSpeechStream = async (
                                         throw new Error('Failed to get response stream')
                                     }
 
-                                    await new Promise<void>((complete, fail) => {
-                                        void processStreamWithRateLimit(
-                                            stream,
-                                            onChunk,
-                                            onEnd,
-                                            complete,
-                                            fail,
-                                            640,
-                                            40,
-                                            abortController,
-                                            () => {
-                                                streamDestroyed = true
-                                            }
-                                        ).catch(fail)
-                                    })
+                                    await processStreamWithRateLimit(stream, onChunk, onEnd, 40, abortController.signal)
                                 },
                                 { signal: abortController.signal }
                             )
-                            resolve()
                             break
                         }
                         default:
                             throw new Error('Unsupported text-to-speech provider.')
                     }
                 } else {
-                    reject(new Error('Text to speech is not selected. Please configure TTS in the chatflow.'))
+                    throw new Error('Text to speech is not selected. Please configure TTS in the chatflow.')
                 }
-            } catch (error) {
-                reject(error)
+            } finally {
+                abortController.signal.removeEventListener('abort', abort)
             }
         }
 
-        // Handle abort signal
-        abortController.signal.addEventListener('abort', () => {
-            if (!streamDestroyed) {
-                reject(new Error('TTS generation aborted'))
-            }
-        })
-
-        processStream()
+        void processStream().then(resolve, reject)
     })
 }
 
@@ -194,78 +158,42 @@ const processStreamWithRateLimit = async (
     stream: Readable,
     onChunk: (chunk: Buffer) => void,
     onEnd: () => void,
-    resolve: () => void,
-    reject: (error: any) => void,
-    targetChunkSize: number = 640,
-    rateLimitMs: number = 20,
-    abortController: AbortController,
-    onStreamDestroy?: () => void
+    interval: number,
+    signal: AbortSignal
 ) => {
-    const TARGET_CHUNK_SIZE = targetChunkSize
-    const RATE_LIMIT_MS = rateLimitMs
-
-    let buffer: Buffer = Buffer.alloc(0)
-    let isEnded = false
-
-    const processChunks = async () => {
-        while (!isEnded || buffer.length > 0) {
-            // Check if aborted
-            if (abortController.signal.aborted) {
-                if (!stream.destroyed) {
-                    stream.destroy()
-                }
-                onStreamDestroy?.()
-                reject(new Error('TTS generation aborted'))
-                return
-            }
-
-            if (buffer.length >= TARGET_CHUNK_SIZE) {
-                const chunk = buffer.subarray(0, TARGET_CHUNK_SIZE)
-                buffer = buffer.subarray(TARGET_CHUNK_SIZE)
-                onChunk(chunk)
-                await sleep(RATE_LIMIT_MS)
-            } else if (isEnded && buffer.length > 0) {
-                onChunk(buffer)
-                buffer = Buffer.alloc(0)
-            } else if (!isEnded) {
-                await sleep(RATE_LIMIT_MS)
-            } else {
-                break
-            }
-        }
-
-        onEnd()
-        resolve()
+    const stop = () => {
+        stream.destroy()
     }
-
-    stream.on('data', (chunk) => {
-        if (!abortController.signal.aborted) {
-            buffer = Buffer.concat([buffer, Buffer.from(chunk)])
+    const ensurePlaying = () => {
+        if (signal.aborted) throw new Error('TTS generation aborted')
+    }
+    // Backpressure the provider instead of buffering the entire recording. Only the
+    // incomplete tail of one audio frame needs to survive between transport reads.
+    const frame = 640
+    let remaining = Buffer.alloc(0)
+    signal.addEventListener('abort', stop, { once: true })
+    try {
+        ensurePlaying()
+        for await (const part of stream) {
+            const chunk = Buffer.isBuffer(part) ? part : Buffer.from(part)
+            const bytes = remaining.length ? Buffer.concat([remaining, chunk]) : chunk
+            let offset = 0
+            for (; offset + frame <= bytes.length; offset += frame) {
+                ensurePlaying()
+                if (stream.errored) throw stream.errored
+                onChunk(bytes.subarray(offset, offset + frame))
+                await delay(interval, undefined, { signal })
+            }
+            remaining = Buffer.from(bytes.subarray(offset))
         }
-    })
-
-    stream.on('end', () => {
-        isEnded = true
-    })
-
-    stream.on('error', (error) => {
-        reject(error)
-    })
-
-    // Handle abort signal
-    abortController.signal.addEventListener('abort', () => {
-        if (!stream.destroyed) {
-            stream.destroy()
-        }
-        onStreamDestroy?.()
-        reject(new Error('TTS generation aborted'))
-    })
-
-    processChunks().catch(reject)
-}
-
-const sleep = (ms: number): Promise<void> => {
-    return new Promise((resolve) => setTimeout(resolve, ms))
+        ensurePlaying()
+        if (remaining.length) onChunk(remaining)
+        ensurePlaying()
+        onEnd()
+    } finally {
+        signal.removeEventListener('abort', stop)
+        if (!stream.destroyed) stream.destroy()
+    }
 }
 
 export const getVoices = async (provider: string, credentialId: string, options: ICommonObject) => {

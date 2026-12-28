@@ -1,4 +1,4 @@
-import { Serper } from '@langchain/community/tools/serper'
+import { Serper } from '../../../src/activeTools'
 import { ICommonObject, INode, INodeData, INodeParams } from '../../../src/Interface'
 import { getBaseClasses, getCredentialData, getCredentialParam } from '../../../src/utils'
 

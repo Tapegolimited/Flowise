@@ -1,4 +1,5 @@
 import { RedisOptions, RepeatOptions } from 'bullmq'
+import { validateCronExpression } from '../services/schedule/utils'
 import { BaseQueue } from './BaseQueue'
 import { ScheduleRecord } from '../database/entities/ScheduleRecord'
 import { IComponentNodes } from '../Interface'
@@ -99,6 +100,11 @@ export class ScheduleQueue extends BaseQueue {
      */
     public async upsertJobScheduler(record: ScheduleRecord): Promise<void> {
         const timezone = record.timezone ?? 'UTC'
+        if (!validateCronExpression(record.cronExpression, timezone).valid) {
+            logger.warn(`[ScheduleQueue]: Skipping invalid schedule ${record.id}`)
+            await this.queue.removeJobScheduler(`schedule:${record.id}`)
+            return
+        }
         const jobData: ScheduleAgentflowJobData = {
             scheduleRecordId: record.id,
             targetId: record.targetId,

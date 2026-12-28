@@ -90,6 +90,12 @@ function sanitizeObject(obj: any): any {
 }
 
 export function expressRequestLogger(req: Request, res: Response, next: NextFunction): void {
+    if (process.env.FLOWISE_ORIGIN_POLICY_FILE !== undefined) {
+        // No route identifiers, query strings, prompts, session tokens or headers in ingress logs.
+        res.once('finish', () => requestLogger.http(`guarded request ${req.method} ${res.statusCode}`))
+        next()
+        return
+    }
     const unwantedLogURLs = ['/api/v1/node-icon/', '/api/v1/components-credentials-icon/', '/api/v1/ping']
 
     if (/\/api\/v1\//i.test(req.url) && !unwantedLogURLs.some((url) => new RegExp(url, 'i').test(req.url))) {

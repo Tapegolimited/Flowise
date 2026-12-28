@@ -1,0 +1,133 @@
+name: Dependency review
+on:
+    workflow_dispatch:
+    pull_request:
+    push:
+        tags: ['v*', 'flowise@*', 'maintenance-*']
+permissions:
+    contents: read
+jobs:
+    inspect:
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - runner: ubuntu-24.04-arm
+                      arch: arm64
+                      scanner: ARM64
+                      checksum: fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595
+                    - runner: ubuntu-24.04
+                      arch: amd64
+                      scanner: 64bit
+                      checksum: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 65
+        env:
+            REVIEW_PLATFORM: ${{ matrix.arch }}
+            TRIVY_SUFFIX: ${{ matrix.scanner }}
+            TRIVY_CHECKSUM: ${{ matrix.checksum }}
+            HUSKY: '0'
+            PUPPETEER_SKIP_DOWNLOAD: 'true'
+            CYPRESS_INSTALL_BINARY: '0'
+            TURBO_TELEMETRY_DISABLED: '1'
+        steps:
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+              with:
+                  persist-credentials: false
+                  fetch-depth: 2
+            - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+            - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+              with:
+                  node-version: 24.24.0
+            - name: Check the review policy and protect the existing baseline
+              run: |
+                  set -euo pipefail
+                  node --test security/check.test.cjs
+                  if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && git cat-file -e HEAD^1:security/audit-baseline.json 2>/dev/null; then
+                      git diff --exit-code HEAD^1 HEAD -- 'security/audit-baseline*.json' security/exceptions.json
+                  fi
+                  mkdir -m 700 "$RUNNER_TEMP/report"
+            - name: Audit the exact production and complete workspace locks
+              run: |
+                  set -euo pipefail
+                  pnpm install --frozen-lockfile --ignore-scripts
+                  git diff --exit-code -- pnpm-lock.yaml
+                  for tree in prod all; do
+                      args=()
+                      if [[ "$tree" == prod ]]; then args+=(--prod); fi
+                      rc=0
+                      pnpm audit "${args[@]}" --json > "$RUNNER_TEMP/report/$tree.json" || rc=$?
+                      if (( rc > 1 )); then exit "$rc"; fi
+                  done
+            - name: Compile a local image from committed files only
+              run: |
+                  set -euo pipefail
+                  git archive --format=tar HEAD | docker build --pull -t tt-local/flowise:review -
+                  docker image inspect --format='{{.Id}} {{.Architecture}} {{.Size}}' tt-local/flowise:review > "$RUNNER_TEMP/report/identity"
+                  read -r id arch size < "$RUNNER_TEMP/report/identity"
+                  test "$arch" = "$REVIEW_PLATFORM"
+                  docker run --rm --network=none --read-only --memory=256m --pids-limit=32 --cap-drop ALL \
+                      --security-opt=no-new-privileges -i --entrypoint /usr/local/bin/node "$id" - "$id" \
+                      < security/installed.cjs > "$RUNNER_TEMP/report/installed.json"
+                  node security/coverage.cjs "$RUNNER_TEMP/report"
+            - name: Exercise native permissions, cancellation and offline conversations
+              run: |
+                  set -euo pipefail
+                  for fixture in service reliability capacity zep retrieval google google-session google-aux browser-pdf; do
+                      timeout 120 docker run --rm --read-only --network=none --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=900m \
+                          --memory=3600m --cpus=2 --pids-limit=300 --cap-drop ALL --security-opt=no-new-privileges \
+                          -e HOME=/tmp -e HOST=127.0.0.1 -e XDG_CACHE_HOME=/tmp/.cache -e TT_BROWSER_RENDER=1 -e DISABLE_FLOWISE_TELEMETRY=true -e TT_SERVICE_FIXTURE=1 -e TT_MEMORY_FIXTURE=1 -e TT_INDEX_FIXTURE=1 \
+                          -e LOG_PATH=/tmp/service/logs -e DATABASE_PATH=/tmp/service/db -e DATABASE_TYPE=sqlite \
+                          -e STORAGE_TYPE=local -e BLOB_STORAGE_PATH=/tmp/service/files -e SECRETKEY_PATH=/tmp/service/db \
+                          -v "$PWD/tests:/usr/src/flowise/tests:ro" tt-local/flowise:review node "tests/maintenance-$fixture.cjs"
+                  done
+            - name: Check compiled storage adapters, Office parsing and transport contracts
+              run: |
+                  timeout 120 docker run --rm --read-only --network=none --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=512m \
+                      --memory=2560m --cpus=2 --pids-limit=200 --cap-drop ALL --security-opt=no-new-privileges \
+                      -e HOME=/tmp -e LOG_PATH=/tmp -e DISABLE_FLOWISE_TELEMETRY=true \
+                      -v "$PWD/tests:/usr/src/flowise/tests:ro" tt-local/flowise:review node --test --test-concurrency=1 \
+                      tests/maintenance-active-tools.cjs tests/maintenance-openai.cjs tests/maintenance-faiss.cjs tests/maintenance-cloud.cjs tests/maintenance-office.cjs tests/maintenance-routing.cjs tests/maintenance-integrations.cjs tests/maintenance-pdf.cjs
+            - name: Verify migrations, memory, schedules, worker drain and reconnect without external services
+              run: timeout 360 bash tests/maintenance-storage.sh tt-local/flowise:review
+            - name: Confirm isolated tool limits and hard cancellation
+              run: |
+                  timeout 70 docker run --rm --read-only --network=none --cpus=0.50 --memory=256m --memory-swap=256m \
+                      --pids-limit=48 --tmpfs /tmp:rw,noexec,nosuid,nodev,mode=1777,size=4m --cap-drop ALL \
+                      --security-opt=no-new-privileges -e TT_ISOLATED_REVIEW=1 \
+                      -v "$PWD/tests/fixtures/approved-worker.cjs:/usr/src/flowise/tests/fixtures/approved-worker.cjs:ro" \
+                      tt-local/flowise:review node tests/fixtures/approved-worker.cjs
+            - name: Scan all layers with a verified Trivy release and record the database timestamp
+              run: |
+                  set -euo pipefail
+                  cd "$RUNNER_TEMP"
+                  curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 -o scanner.tgz \
+                      "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-${TRIVY_SUFFIX}.tar.gz"
+                  printf '%s  scanner.tgz\n' "$TRIVY_CHECKSUM" | sha256sum -c -
+                  tar -xzf scanner.tgz trivy
+                  ./trivy --cache-dir "$RUNNER_TEMP/db" image --download-db-only
+                  ./trivy --cache-dir "$RUNNER_TEMP/db" image --skip-db-update --skip-java-db-update --offline-scan \
+                      --scanners vuln --list-all-pkgs --image-src docker --format json --output report/scan.json \
+                      --no-progress --parallel 2 --timeout 25m tt-local/flowise:review
+                  ./trivy convert --format cyclonedx --output report/sbom.cdx.json report/scan.json
+                  ./trivy --cache-dir "$RUNNER_TEMP/db" rootfs --skip-db-update --skip-java-db-update --offline-scan \
+                      --scanners vuln --list-all-pkgs --format json --output report/paths.json --no-progress report/manifests
+                  ./trivy convert --format cyclonedx --output report/paths.cdx.json report/paths.json
+                  cp db/db/metadata.json report/advisory-db.json
+            - name: Bind reports to the exact revision, check severity and compare every occurrence
+              run: |
+                  set -euo pipefail
+                  node security/provenance.cjs "$RUNNER_TEMP/report"
+                  args=()
+                  if [[ "$GITHUB_REF" == refs/tags/* ]]; then args+=(--release); fi
+                  node security/check.cjs "$RUNNER_TEMP/report" "${args[@]}"
+            - name: Keep reports in private repository artifacts
+              if: always() && github.event.repository.private == true
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+              with:
+                  name: dependency-review-${{ matrix.arch }}-${{ github.sha }}-${{ github.run_attempt }}
+                  path: |
+                      ${{ runner.temp }}/report/*.json
+                      ${{ runner.temp }}/report/identity
+                  retention-days: 14
+                  if-no-files-found: error

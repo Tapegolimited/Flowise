@@ -1,0 +1,48 @@
+diff --git a/ai-sdk/index.js b/ai-sdk/index.js
+--- a/ai-sdk/index.js
++++ b/ai-sdk/index.js
+@@ -283,3 +283,3 @@
+ // src/shared/parameters.ts
+-var import_zod = require("zod");
++var import_zod = require("zod/v3");
+ var createCustomerParameters = import_zod.z.object({
+diff --git a/ai-sdk/index.mjs b/ai-sdk/index.mjs
+--- a/ai-sdk/index.mjs
++++ b/ai-sdk/index.mjs
+@@ -247,3 +247,3 @@
+ // src/shared/parameters.ts
+-import { z } from "zod";
++import { z } from "zod/v3";
+ var createCustomerParameters = z.object({
+diff --git a/langchain/index.d.mts b/langchain/index.d.mts
+--- a/langchain/index.d.mts
++++ b/langchain/index.d.mts
+@@ -1,3 +1,3 @@
+ import { StructuredTool, BaseToolkit } from '@langchain/core/tools';
+-import { z } from 'zod';
++import { z } from 'zod/v3';
+ import { CallbackManagerForToolRun } from '@langchain/core/callbacks/manager';
+diff --git a/langchain/index.d.ts b/langchain/index.d.ts
+--- a/langchain/index.d.ts
++++ b/langchain/index.d.ts
+@@ -1,3 +1,3 @@
+ import { StructuredTool, BaseToolkit } from '@langchain/core/tools';
+-import { z } from 'zod';
++import { z } from 'zod/v3';
+ import { CallbackManagerForToolRun } from '@langchain/core/callbacks/manager';
+diff --git a/langchain/index.js b/langchain/index.js
+--- a/langchain/index.js
++++ b/langchain/index.js
+@@ -305,3 +305,3 @@
+ // src/shared/parameters.ts
+-var import_zod = require("zod");
++var import_zod = require("zod/v3");
+ var createCustomerParameters = import_zod.z.object({
+diff --git a/langchain/index.mjs b/langchain/index.mjs
+--- a/langchain/index.mjs
++++ b/langchain/index.mjs
+@@ -269,3 +269,3 @@
+ // src/shared/parameters.ts
+-import { z } from "zod";
++import { z } from "zod/v3";
+ var createCustomerParameters = z.object({

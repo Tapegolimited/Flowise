@@ -1,26 +1,9 @@
 import { BlobServiceClient, ContainerClient, StorageSharedKeyCredential } from '@azure/storage-blob'
 import multer from 'multer'
-import { MulterAzureStorage } from 'multer-azure-blob-storage'
 import { v4 as uuidv4 } from 'uuid'
 import { winstonAzureBlob } from 'winston-azure-blob'
 import { BaseStorageProvider } from './BaseStorageProvider'
 import { FileInfo, StorageResult, StorageSizeResult } from './IStorageProvider'
-
-/**
- * Extends MulterAzureStorage to set file.path from file.blobName after upload.
- * The server expects file.path (local/GCS) or file.key (S3) but multer-azure-blob-storage
- * only sets file.blobName. This subclass bridges that gap.
- */
-class MulterAzureStorageWithPath extends MulterAzureStorage {
-    _handleFile(req: any, file: any, cb: (error?: any, info?: any) => void): Promise<void> {
-        return super._handleFile(req, file, (err: any, info: any) => {
-            if (!err && info) {
-                info.path = info.blobName
-            }
-            cb(err, info)
-        })
-    }
-}
 
 export class AzureBlobStorageProvider extends BaseStorageProvider {
     private containerClient: ContainerClient
@@ -262,23 +245,87 @@ export class AzureBlobStorageProvider extends BaseStorageProvider {
     }
 
     getMulterStorage(): multer.Multer {
-        const connectionString = process.env.AZURE_BLOB_STORAGE_CONNECTION_STRING
-
-        let storageConfig: any = {
-            containerName: this.containerName,
-            blobName: async (_req: any, file: any) => `uploads/${uuidv4()}/${file.originalname}`
+        const container = this.containerClient
+        const store: multer.StorageEngine = {
+            _handleFile: (req, file, callback) => {
+                const controller = new AbortController()
+                const { signal } = controller
+                const cancel = () => controller.abort()
+                const closed = () => {
+                    if (!req.complete) cancel()
+                }
+                const upload = async () => {
+                    const name = this.sanitizeFilename(file.originalname)
+                    const id = uuidv4()
+                    const path = 'uploads/' + id + '/' + name
+                    const blob = container.getBlockBlobClient(path)
+                    // A returned URL may contain a SAS. Never expose its query or fragment.
+                    const address = new URL(blob.url)
+                    const url = address.origin + address.pathname
+                    let committed: string | undefined
+                    req.once('aborted', cancel)
+                    req.once('close', closed)
+                    file.stream.once('limit', cancel)
+                    file.stream.once('error', cancel)
+                    try {
+                        if (req.aborted || file.stream.destroyed) cancel()
+                        signal.throwIfAborted()
+                        await container.createIfNotExists({ abortSignal: signal })
+                        signal.throwIfAborted()
+                        const response = await blob.uploadStream(file.stream, 1024 * 1024, 2, {
+                            abortSignal: signal,
+                            conditions: { ifNoneMatch: '*' },
+                            blobHTTPHeaders: { blobContentType: file.mimetype, blobContentDisposition: 'inline' }
+                        })
+                        committed = response.etag
+                        if (!committed) throw new Error('Missing Azure upload receipt')
+                        signal.throwIfAborted()
+                        const info = await blob.getProperties({ abortSignal: signal, conditions: { ifMatch: committed } })
+                        signal.throwIfAborted()
+                        if (typeof info.contentLength !== 'number') throw new Error('Missing Azure upload length')
+                        return {
+                            path,
+                            blobName: path,
+                            url,
+                            etag: committed,
+                            blobType: info.blobType,
+                            container: this.containerName,
+                            metadata: info.metadata || {},
+                            blobSize: info.contentLength,
+                            size: info.contentLength
+                        }
+                    } catch (error) {
+                        // Never delete a pre-existing object, or one replaced by a later writer.
+                        if (committed) await blob.deleteIfExists({ conditions: { ifMatch: committed } })
+                        throw error
+                    } finally {
+                        req.off('aborted', cancel)
+                        req.off('close', closed)
+                        file.stream.off('limit', cancel)
+                        file.stream.off('error', cancel)
+                    }
+                }
+                void upload().then(
+                    (info) => callback(null, info),
+                    () => callback(new Error(signal.aborted ? 'Azure upload cancelled' : 'Azure upload unavailable'))
+                )
+            },
+            _removeFile: (_req, file, callback) => {
+                const { blobName, etag } = file as Express.Multer.File & { blobName?: string; etag?: string }
+                if (!blobName || !etag || blobName !== file.path || !/^uploads\/[0-9a-f-]{36}\/[^/\\]+$/.test(blobName)) {
+                    callback(new Error('Missing Azure upload receipt'))
+                    return
+                }
+                void container
+                    .getBlockBlobClient(blobName)
+                    .deleteIfExists({ conditions: { ifMatch: etag } })
+                    .then(
+                        () => callback(null),
+                        () => callback(new Error('Azure upload cleanup failed'))
+                    )
+            }
         }
-
-        // Use connection string if available, otherwise use account name/key
-        if (connectionString && connectionString.trim() !== '') {
-            storageConfig.connectionString = connectionString
-        } else {
-            storageConfig.accountName = process.env.AZURE_BLOB_STORAGE_ACCOUNT_NAME
-            storageConfig.accessKey = process.env.AZURE_BLOB_STORAGE_ACCOUNT_KEY
-        }
-
-        const azureStorage = new MulterAzureStorageWithPath(storageConfig)
-        return multer({ storage: azureStorage })
+        return multer({ storage: store })
     }
 
     getLoggerTransports(logType: 'server' | 'error' | 'requests' | 'audit'): any[] {

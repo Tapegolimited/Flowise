@@ -23,7 +23,7 @@ async function run(enabled, streaming, count) {
         if (String(url).includes(':countTokens'))
             return new Response(JSON.stringify({ totalTokens: count }), { headers: { 'Content-Type': 'application/json' } })
         const result = {
-            candidates: [{ content: { role: 'model', parts: [{ text: 'Synthetic tutor answer.' }] } }],
+            candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: 'Synthetic tutor answer.' }] } }],
             usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 2, totalTokenCount: 12 }
         }
         return new Response(streaming ? `data: ${JSON.stringify(result)}\n\n` : JSON.stringify(result), {

@@ -7,12 +7,12 @@ const maxBytes = 256 * 1024
 const maxWaitMs = 15_000
 
 // Destinations are constants below. Inputs never select a host, request header or redirect.
-async function requestText(provider: string, endpoint: string, request: RequestInit, parent?: AbortSignal): Promise<string> {
+async function requestText(provider: string, send: (signal: AbortSignal) => Promise<Response>, parent?: AbortSignal): Promise<string> {
     const timeout = AbortSignal.timeout(maxWaitMs)
     const signal = parent ? AbortSignal.any([parent, timeout]) : timeout
     try {
         signal.throwIfAborted()
-        const response = await fetch(endpoint, { ...request, signal, redirect: 'error' })
+        const response = await send(signal)
         const reader = response.body?.getReader()
         try {
             if (!response.ok) throw new Error()
@@ -54,7 +54,8 @@ export class Calculator extends Tool {
 
     async _call(input: string) {
         try {
-            return String(new Mexp().eval(input))
+            const parser = new Mexp()
+            return String(parser.postfixEval(parser.toPostfix(parser.lex(input))))
         } catch {
             return "I don't know how to do that."
         }
@@ -78,12 +79,14 @@ export class Serper extends Tool {
     async _call(input: string, _manager?: CallbackManagerForToolRun, config?: ToolRunnableConfig) {
         const text = await requestText(
             'Serper',
-            'https://google.serper.dev/search',
-            {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-API-KEY': this.#apiKey },
-                body: JSON.stringify({ q: input })
-            },
+            (signal) =>
+                fetch('https://google.serper.dev/search', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-API-KEY': this.#apiKey },
+                    body: JSON.stringify({ q: input }),
+                    signal,
+                    redirect: 'error'
+                }),
             config?.signal
         )
         try {
@@ -119,8 +122,9 @@ export class WolframAlphaTool extends Tool {
     }
 
     async _call(input: string, _manager?: CallbackManagerForToolRun, config?: ToolRunnableConfig) {
-        const endpoint =
-            'https://www.wolframalpha.com/api/v1/llm-api?appid=' + encodeURIComponent(this.#appId) + '&input=' + encodeURIComponent(input)
-        return requestText('Wolfram Alpha', endpoint, { method: 'GET' }, config?.signal)
+        const endpoint = new URL('https://www.wolframalpha.com/api/v1/llm-api')
+        endpoint.searchParams.set('appid', this.#appId)
+        endpoint.searchParams.set('input', input)
+        return requestText('Wolfram Alpha', (signal) => fetch(endpoint, { signal, redirect: 'error' }), config?.signal)
     }
 }

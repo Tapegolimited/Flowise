@@ -21,9 +21,9 @@ RUN pnpm install --frozen-lockfile && pnpm build:docker
 RUN mkdir runtime && cp package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc LICENSE.md runtime/ && \
     for pkg in packages/*; do mkdir -p "runtime/$pkg"; cp "$pkg/package.json" "runtime/$pkg/"; done && \
     cp -R patches runtime/ && \
-    cp -R packages/server/bin runtime/packages/server/ && \
-    cd runtime && \
-    pnpm --filter . --filter ./packages/server --filter ./packages/components --filter ./packages/api-documentation \
+    cp -R packages/server/bin runtime/packages/server/
+WORKDIR /usr/src/flowise/runtime
+RUN pnpm --filter . --filter ./packages/server --filter ./packages/components --filter ./packages/api-documentation \
         install --frozen-lockfile --prod --offline --ignore-scripts && \
     for pkg in packages/components/node_modules/faiss-node packages/server/node_modules/sqlite3; do \
         cp -R "../$pkg/build" "$pkg/"; \

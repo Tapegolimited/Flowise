@@ -30,7 +30,8 @@ const session = '00000000-0000-4000-8000-000000000002'
 const other = '00000000-0000-4000-8000-000000000003'
 const synthetic = { testValue: 'unused-local-credential' }
 const payload = Buffer.from('lesson fixture π')
-const get = (path) => fetch('http://127.0.0.1:3000' + path, { signal: AbortSignal.timeout(2000) })
+const { localRequest } = require('./maintenance-loopback.cjs')
+const get = (path) => localRequest(3000, path, { signal: AbortSignal.timeout(2000) })
 async function boot() {
     let log = ''
     const start = clock()
@@ -123,16 +124,14 @@ async function check() {
                 .insert({ id: owner, ...actor, name: 'Fixture', email: 'owner@example.invalid', status: 'unverified' })
             const org = await ds.getRepository('Organization').save({ ...actor, name: 'Fixture Organization' })
             await ds.getRepository('Workspace').insert({ id: flow, ...actor, name: 'Fixture Workspace', organizationId: org.id })
-            await ds
-                .getRepository('ChatFlow')
-                .insert({
-                    id: flow,
-                    name: 'Fixture flow',
-                    workspaceId: flow,
-                    flowData: '{"nodes":[],"edges":[]}',
-                    isPublic: false,
-                    deployed: false
-                })
+            await ds.getRepository('ChatFlow').insert({
+                id: flow,
+                name: 'Fixture flow',
+                workspaceId: flow,
+                flowData: '{"nodes":[],"edges":[]}',
+                isPublic: false,
+                deployed: false
+            })
             await creds.save(
                 creds.create({
                     name: 'local-recovery',

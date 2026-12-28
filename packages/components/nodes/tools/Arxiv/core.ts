@@ -1,5 +1,6 @@
 import { z } from 'zod/v3'
 import fetch from 'node-fetch'
+import axios from 'axios'
 import { loadPdf, PDF_LIMITS } from '../../../src/pdfLoader'
 import { DynamicStructuredTool } from '../OpenAPIToolkit/core'
 
@@ -129,7 +130,6 @@ export class ArxivTool extends DynamicStructuredTool {
     }
 
     private async fetchResults(query: string): Promise<ArxivResult[]> {
-        const baseUrl = 'http://export.arxiv.org/api/query'
         let searchParams: URLSearchParams
 
         if (this.isArxivIdentifier(query)) {
@@ -151,22 +151,29 @@ export class ArxivTool extends DynamicStructuredTool {
             })
         }
 
-        const url = `${baseUrl}?${searchParams.toString()}`
-        this.logger?.info(`[${this.orgId}]: Making Arxiv API call to: ${url}`)
-
-        const response = await fetch(url)
-        if (!response.ok) {
-            throw new Error(`Arxiv API error: ${response.status} ${response.statusText}`)
+        // Keep search data in the query parameters of a fixed HTTPS endpoint.
+        try {
+            const response = await axios.get<string>('https://export.arxiv.org/api/query', {
+                params: searchParams,
+                responseType: 'text',
+                maxRedirects: 0,
+                maxContentLength: 4 * 1024 * 1024,
+                signal: AbortSignal.timeout(PDF_LIMITS.timeoutMs)
+            })
+            return this.parseArxivResponse(response.data)
+        } catch {
+            throw new Error('Unable to retrieve arXiv metadata.')
         }
-
-        const xmlText = await response.text()
-        return this.parseArxivResponse(xmlText)
     }
 
     private async downloadAndExtractPdf(arxivId: string): Promise<string> {
-        // Extract clean arxiv ID from full URL if needed
-        const cleanId = arxivId.replace('http://arxiv.org/abs/', '').replace('https://arxiv.org/abs/', '')
-        const pdfUrl = `https://arxiv.org/pdf/${cleanId}.pdf`
+        // Atom feeds include /abs/ URLs. Accept only modern and legacy paper IDs, including versions.
+        const cleanId = arxivId.replace(/^https?:\/\/arxiv\.org\/abs\//, '')
+        if (!/^(?:\d{4}\.\d{4,5}|[A-Za-z][A-Za-z0-9.-]{0,39}\/\d{7})(?:v[1-9]\d{0,5})?$/.test(cleanId)) {
+            throw new Error('Invalid arXiv paper ID.')
+        }
+        const pdfUrl = new URL('https://arxiv.org/')
+        pdfUrl.pathname = `/pdf/${cleanId}.pdf`
 
         const signal = AbortSignal.timeout(PDF_LIMITS.timeoutMs)
         const response = await fetch(pdfUrl, { signal: signal as any, size: PDF_LIMITS.bytes, redirect: 'error' })

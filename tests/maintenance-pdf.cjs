@@ -122,20 +122,42 @@ test('File and Pdf nodes preserve both modes, both flag types, omitted options, 
         })
     }
 })
-test('Arxiv uses bounded fetching and the same extractor without any network request', async () => {
+test('Arxiv uses bounded fetching and the same extractor without any network request', async (t) => {
     const id = c.resolve('node-fetch')
     const fetch = c('node-fetch')
+    const requested = []
+    t.mock.method(c('axios'), 'get', async (url, options) => {
+        assert.equal(url, 'https://export.arxiv.org/api/query')
+        assert.equal(options.maxRedirects, 0)
+        assert.equal(options.maxContentLength, 4 * 1024 * 1024)
+        assert.ok(options.signal)
+        requested.push(url + '?' + options.params)
+        return { data: '<feed/>' }
+    })
     require.cache[id].exports = Object.assign(async (url, options) => {
-        assert.equal(url, 'https://arxiv.org/pdf/2401.12345.pdf')
-        assert.equal(options.size, PDF_LIMITS.bytes)
         assert.equal(options.redirect, 'error')
         assert.ok(options.signal)
+        requested.push(String(url))
+        assert.equal(options.size, PDF_LIMITS.bytes)
         return new fetch.Response(multi, { status: 200 })
     }, fetch)
     try {
         const { ArxivTool } = c('./dist/nodes/tools/Arxiv/core')
         for (const legacyBuild of [true, false, undefined])
             assert.equal(await new ArxivTool({ legacyBuild }).downloadAndExtractPdf('2401.12345'), pages.join('\n\n'))
+        const tool = new ArxivTool()
+        for (const bad of ['../other', 'https://example.org/abs/2401.12345', '2401.12345?x', '2401.12345#x', '2401.12345%2f']) {
+            await assert.rejects(tool.downloadAndExtractPdf(bad), /Invalid arXiv paper ID/)
+        }
+        await tool.downloadAndExtractPdf('http://arxiv.org/abs/hep-th/9901001v2')
+        await tool.downloadAndExtractPdf('https://arxiv.org/abs/1501.0001v3')
+        await tool.fetchResults('2401.12345')
+        assert.deepEqual(requested, [
+            ...Array(3).fill('https://arxiv.org/pdf/2401.12345.pdf'),
+            'https://arxiv.org/pdf/hep-th/9901001v2.pdf',
+            'https://arxiv.org/pdf/1501.0001v3.pdf',
+            'https://export.arxiv.org/api/query?id_list=2401.12345&max_results=3'
+        ])
     } finally {
         require.cache[id].exports = fetch
     }

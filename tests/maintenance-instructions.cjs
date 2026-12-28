@@ -18,9 +18,7 @@ after(() => {
     delete global.document
 })
 function render(source) {
-    const root = document.createElement('div')
-    root.innerHTML = html(source)
-    return root
+    return JSDOM.fragment(html(source))
 }
 test('generated instruction retains headings, text, template tokens, links, formatting and code', () => {
     const doc = render(

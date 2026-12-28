@@ -12,6 +12,7 @@ const { Server } = server(sdk + 'server/index.js')
 const { StreamableHTTPServerTransport } = server(sdk + 'server/streamableHttp.js')
 const { ListToolsRequestSchema, CallToolRequestSchema } = server(sdk + 'types.js')
 const express = server('express')
+const { localRequest } = require('./maintenance-loopback.cjs')
 
 async function listen(t, app) {
     const s = app.listen(0, '127.0.0.1')
@@ -20,16 +21,27 @@ async function listen(t, app) {
         s.closeAllConnections()
         s.close()
     })
-    return 'http://127.0.0.1:' + s.address().port
+    return s.address().port
 }
+test('loopback fixtures reject other origins and refuse redirects', async (t) => {
+    const app = express()
+    app.get('/', (_req, res) => res.redirect('/next'))
+    const port = await listen(t, app)
+    for (const route of ['//example.org', '/\\example.org', 'https://example.org']) assert.throws(() => localRequest(port, route))
+    await assert.rejects(localRequest(port, '/'), TypeError)
+})
 test('Express 4 matches optional route IDs, applies byte limits and respects a configured trusted proxy', async (t) => {
     const app = express()
     app.use(express.json({ limit: 32 }))
     app.post('/prediction/:id?', (req, res) => res.json({ id: req.params.id, ip: req.ip }))
     app.use((err, req, res, next) => res.sendStatus(err.status || 500))
-    const base = await listen(t, app)
+    const port = await listen(t, app)
     const post = (route, body = '{}') =>
-        fetch(base + route, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '192.0.2.12' }, body })
+        localRequest(port, route, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '192.0.2.12' },
+            body
+        })
     assert.deepEqual(await (await post('/prediction')).json(), { ip: '127.0.0.1' })
     app.set('trust proxy', 'loopback')
     assert.deepEqual(await (await post('/prediction/demo')).json(), { ip: '192.0.2.12', id: 'demo' })
@@ -40,7 +52,7 @@ test('Express 4 matches optional route IDs, applies byte limits and respects a c
 test('Streamable HTTP MCP client and server can negotiate, list and call a single fixture tool', { timeout: 12000 }, async (t) => {
     const app = express()
     app.use(express.json({ limit: '16kb' }))
-    const base = await listen(t, app)
+    const port = await listen(t, app)
     const session = new Server({ name: 'test-service', version: '1.0.0' }, { capabilities: { tools: {} } })
     let executions = 0
     session.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -58,12 +70,13 @@ test('Streamable HTTP MCP client and server can negotiate, list and call a singl
         await incoming.handleRequest(req, res, req.body)
     })
     const client = new Client({ name: 'test-client', version: '1.0.0' })
-    const target = new URL('/mcp', base)
+    const target = new URL('http://127.0.0.1/mcp')
+    target.port = String(port)
     t.after(async () => {
         await client.close()
         await session.close()
     })
-    assert.equal((await fetch(target, { method: 'POST' })).status, 401)
+    assert.equal((await localRequest(port, '/mcp', { method: 'POST' })).status, 401)
     const outgoing = new StreamableHTTPClientTransport(target, { requestInit: { headers: { Authorization: 'Bearer fixture' } } })
     await client.connect(outgoing)
     assert.equal((await client.listTools()).tools[0].name, 'fixture')
@@ -79,7 +92,8 @@ for (const mode of ['sse', 'streamableHttp']) {
         const { SSEServerTransport } = server(sdk + 'server/sse.js')
         const app = express()
         app.use(express.json({ limit: '16kb' }))
-        const base = await listen(t, app)
+        const target = new URL('http://127.0.0.1/fixture')
+        target.port = String(await listen(t, app))
         const session = new Server({ name: 'local-test', version: '1.0.0' }, { capabilities: { tools: {} } })
         const tool = { name: 'local_read', description: 'Fixture schema', inputSchema: { type: 'object', properties: {} } }
         let calls = 0
@@ -111,7 +125,7 @@ for (const mode of ['sse', 'streamableHttp']) {
         }
         const transport = new StdioClientTransport({
             command: process.execPath,
-            args: [components.resolve('supergateway/dist/index.js'), '--' + mode, base + '/fixture', '--oauth2Bearer', marker],
+            args: [components.resolve('supergateway/dist/index.js'), '--' + mode, target.href, '--oauth2Bearer', marker],
             stderr: 'pipe'
         })
         let valueLogged = false

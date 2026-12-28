@@ -11,7 +11,7 @@ const { createInterface } = require('node:readline')
 const s = createRequire(path.resolve('packages/server/package.json'))
 const jwt = s('jsonwebtoken')
 const root = '/tmp/service'
-const base = 'http://127.0.0.1:3000'
+const { localRequest } = require('./maintenance-loopback.cjs')
 const user = randomUUID(),
     course = randomUUID()
 const graphs = [randomUUID(), randomUUID()]
@@ -162,7 +162,7 @@ async function launch({ guarded = true, invalid = false, limits = {}, debug = fa
     let ready = false
     for (let i = 0; i < 320 && child.exitCode === null; i++) {
         try {
-            const response = await fetch(base + '/api/v1/ping', { signal: AbortSignal.timeout(900) })
+            const response = await localRequest(3000, '/api/v1/ping', { signal: AbortSignal.timeout(900) })
             ready = response.status === 200 && (await response.text()) === 'pong'
         } catch {
             /* Early readiness or non-JSON response */
@@ -235,7 +235,7 @@ async function launch({ guarded = true, invalid = false, limits = {}, debug = fa
             )
         }
         const start = performance.now()
-        const response = await fetch(base + url, {
+        const response = await localRequest(3000, url, {
             method,
             headers,
             body: body === undefined ? undefined : raw,

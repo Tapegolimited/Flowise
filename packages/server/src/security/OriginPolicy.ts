@@ -128,7 +128,7 @@ export class OriginPolicy {
                 (rule.overrides !== undefined &&
                     (!Array.isArray(rule.overrides) ||
                         rule.overrides.some(
-                            (key) => !['sessionId', 'vars', 'ttIndependentChatId', 'ttBoundSourceUploads'].includes(key)
+                            (key) => !['sessionId', 'vars', 'ttIndependentChatId', 'ttBoundSourceUploads', 'ttReadingPdf'].includes(key)
                         ))) ||
                 !Number.isInteger(rule.maxBytes) ||
                 rule.maxBytes < 0 ||

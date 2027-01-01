@@ -292,6 +292,28 @@ test('deny the wrong actor, stale grants, method, path, credential, query, origi
     assert.equal((await call(make('read', 'GET', query, undefined, resourceDigest(graph, 'other')))).status, 403)
     assert.equal(received.length, 0)
 })
+test('reading PDF override requires an explicit prediction grant', async (t) => {
+    const path = '/api/v1/prediction/' + graph
+    const payload = {
+        question: 'Help with this page',
+        chatId: 'chat',
+        overrideConfig: {
+            sessionId: 'memory',
+            ttBoundSourceUploads: true,
+            ttReadingPdf: { name: 'tt-hub-26-123456789abc.pdf', sha256: '123456789abc' + '0'.repeat(52), bytes: 256 }
+        }
+    }
+    for (const enabled of [false, true]) {
+        const config = settings()
+        const grant = config.grants.find((item) => item.operation === 'predict')
+        grant.overrides.push('ttBoundSourceUploads')
+        if (enabled) grant.overrides.push('ttReadingPdf')
+        const { call, make, received } = await setup(t, config)
+        const result = await call(make('predict', 'POST', path, payload, resourceDigest(graph, 'chat', 'memory')))
+        assert.equal(result.status, enabled ? 200 : 403)
+        assert.equal(received.length, enabled ? 1 : 0)
+    }
+})
 test('chat and memory identities, fresh allocations and streamed events stay distinct', async (t) => {
     const { call, make, predict, received } = await setup(t)
     const path = '/api/v1/prediction/' + graph

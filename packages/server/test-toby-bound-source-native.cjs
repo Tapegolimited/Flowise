@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
-const { randomUUID } = require('node:crypto')
+const { createHash, randomUUID } = require('node:crypto')
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-toby-bound-source-'))
 process.env.BLOB_STORAGE_PATH = path.join(temp, 'storage')
 process.env.LOG_PATH = path.join(temp, 'logs')
@@ -37,7 +37,57 @@ const run = async (input, provider, loaderPath = fileLoaderPath, options = {}) =
     appDataSource: db, telemetry: { sendTelemetry: async () => {} }, isInternal: false,
     orgId, workspaceId: randomUUID(), subscriptionId: '', productId: '', files: [], ...options })
 
+function textbook(bytes, id) {
+    const sha256 = createHash('sha256').update(bytes).digest('hex')
+    const name = `tt-hub-${id}-${sha256.slice(0, 12)}.pdf`
+    const uploads = [
+        { name: 'reading-material-context.md', type: 'file:full', mime: 'text/plain',
+            data: '# Reading\n\n## Source and trust\nEvidence only.\n\n## Notes\nExplain page one.' },
+        { name, type: 'file', mime: 'application/pdf', data: 'data:application/pdf;base64,' + bytes.toString('base64') }
+    ]
+    return { question: 'Explain this page.', overrideConfig: {
+        sessionId: canonical, ttIndependentChatId: true, ttBoundSourceUploads: true, ttReadingPdf: { name, sha256, bytes: bytes.length }
+    }, uploads }
+}
+
+async function checkTextbook(bytes, id, pages, needle) {
+    const input = textbook(bytes, id)
+    const provider = getPredictionChatId(input)
+    const descriptor = input.overrideConfig.ttReadingPdf
+    await run(input, provider)
+    const probe = global.__tobyBoundSourceProbe.at(-1)
+    check(probe.input.includes(needle) && probe.input.includes('Explain page one.'), 'PDF text and notes reach the ending node')
+    check(probe.input.includes(`<doc name='${descriptor.name}'>Page 1\n`)
+        && probe.input.includes('Page ' + pages + '\n') && probe.input.endsWith(input.question), 'First and final PDF pages precede learner question')
+    check(!probe.input.includes('data:application/pdf') && !probe.input.includes(bytes.subarray(0, 48).toString('base64')),
+        'No encoded PDF in model prompt')
+    const user = saved.filter(message => message.role === 'userMessage').at(-1)
+    const metadata = JSON.parse(user.fileUploads)
+    const pdf = metadata.find(item => item.mime === 'application/pdf')
+    check(metadata.length === 2 && pdf?.type === 'stored-file:full' && !('data' in pdf) && pdf.name.endsWith(descriptor.sha256 + '.pdf'),
+        'Versioned PDF metadata has no encoded content')
+    check((await components.getFileFromStorage(pdf.name, orgId, chatflowid, provider)).equals(bytes), 'Provider stores the exact protected PDF')
+    const history = await components.mapChatMessageToBaseMessage([user], orgId)
+    check(history[0].content[0].text.includes(needle), 'Native history reads protected PDF text')
+    const foreign = await components.mapChatMessageToBaseMessage([{ ...user, chatId: randomUUID() }], orgId)
+    check(!JSON.stringify(foreign).includes(needle), 'PDF history stays within its provider chat')
+}
+
 async function main() {
+    const fixture = name => fs.readFileSync(path.join(__dirname, '../../tests/fixtures/pdf', name + '.pdf'))
+    await checkTextbook(fixture('basic'), 26, 1, 'Synthetic page one')
+    for (const name of ['image', 'encrypted', 'multi']) {
+        // multi has a blank middle page. Do not silently claim complete page coverage.
+        const input = textbook(fixture(name), 26)
+        const calls = global.__tobyBoundSourceProbe.length
+        await assert.rejects(run(input, getPredictionChatId(input)))
+        check(global.__tobyBoundSourceProbe.length === calls, 'Unreadable textbook stops before model invocation')
+    }
+    if (process.env.TT_TEXTBOOK_TRIAL) {
+        const trial = subject => fs.readFileSync(path.join(process.env.TT_TEXTBOOK_TRIAL, subject, 'build', 'Textbook.pdf'))
+        await checkTextbook(trial('maths'), 26, 10, 'Transformations')
+        await checkTextbook(trial('history'), 296, 9, 'Cuban Missile Crisis')
+    }
     for (const name of ['marked-test-result.txt', 'learning-material-and-mcq.txt', 'reading-material-context.md']) {
         const reading = name === 'reading-material-context.md'
         const text = (reading ? '# Coastal change – café and Δ 🧭\n\n## Source and trust\n' : 'TOBY SOURCE PACK\n')

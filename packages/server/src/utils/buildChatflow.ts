@@ -75,7 +75,12 @@ import { Workspace } from '../enterprise/database/entities/workspace.entity'
 import { Organization } from '../enterprise/database/entities/organization.entity'
 import { generateTTSForResponseStream } from './ttsResponseStream'
 import { getPredictionChatId } from './predictionChatIdentity'
-import { getTobyBoundSourceUpload, prepareTobyBoundSourceUpload } from './tobyBoundSourceFile'
+import {
+    getTobyBoundReadingPdf,
+    getTobyBoundSourceUpload,
+    prepareTobyBoundReadingPdf,
+    prepareTobyBoundSourceUpload
+} from './tobyBoundSourceFile'
 
 const shouldAutoPlayTTS = (textToSpeechConfig: string | undefined | null): boolean => {
     if (!textToSpeechConfig) return false
@@ -300,12 +305,25 @@ const executePrediction = async ({
     let fileUploads: IFileUpload[] = []
     let uploadedFilesContent = ''
     const boundSourceUpload = getTobyBoundSourceUpload(incomingInput)
+    const readingPdf = getTobyBoundReadingPdf(incomingInput, boundSourceUpload)
     if (uploads) {
         fileUploads = uploads
         for (let i = 0; i < fileUploads.length; i += 1) {
             await checkStorage(orgId, subscriptionId, usageCacheManager)
 
             const upload = fileUploads[i]
+
+            if (readingPdf && upload === readingPdf.upload) {
+                const prepared = await prepareTobyBoundReadingPdf(readingPdf, {
+                    orgId,
+                    chatflowid,
+                    chatId,
+                    updateUsage: (size) => updateStorageUsage(orgId, workspaceId, size, usageCacheManager)
+                })
+                uploadedFilesContent += prepared.content
+                fileUploads[i] = prepared.upload
+                continue
+            }
 
             if (upload === boundSourceUpload) {
                 const prepared = await prepareTobyBoundSourceUpload(upload, {

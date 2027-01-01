@@ -1,7 +1,10 @@
 jest.mock('flowise-components', () => ({
     validateMimeTypeAndExtensionMatch: jest.fn((name: string, mime: string) => {
+        if (name.endsWith('.pdf') && mime === 'application/pdf') return
         if (!name.endsWith('.txt') || mime !== 'text/plain') throw Error('Native MIME/extension mismatch')
     }),
+    getFileFromStorage: jest.fn(),
+    loadPdf: jest.fn(),
     addArrayFilesToStorage: jest.fn()
 }))
 const mockLoaderInit = jest.fn()
@@ -15,8 +18,14 @@ jest.mock(
     { virtual: true }
 )
 import { createHash } from 'node:crypto'
-import { addArrayFilesToStorage, validateMimeTypeAndExtensionMatch } from 'flowise-components'
-import { decodeTobyBoundSourceUpload, getTobyBoundSourceUpload, prepareTobyBoundSourceUpload } from './tobyBoundSourceFile'
+import { addArrayFilesToStorage, getFileFromStorage, loadPdf, validateMimeTypeAndExtensionMatch } from 'flowise-components'
+import {
+    decodeTobyBoundSourceUpload,
+    getTobyBoundSourceUpload,
+    prepareTobyBoundSourceUpload,
+    getTobyBoundReadingPdf,
+    prepareTobyBoundReadingPdf
+} from './tobyBoundSourceFile'
 
 const text = 'TOBY SOURCE PACK\nQuestion: café and meiosis 🧬\nAnswer: chromosome number halves.\n'
 const upload = {
@@ -29,6 +38,95 @@ const readingText =
     '# Coastal change – café and Δ 🧭\n\n## Source and trust\n' +
     'Supporting learning evidence only.\n\n## The learner’s question\nWhy?\r\n  \t\n'
 const readingUpload = { name: 'reading-material-context.md', type: 'file:full', mime: 'text/plain', data: readingText }
+
+describe('protected reading PDF', () => {
+    function fixture(raw = Buffer.from('%PDF-1.7\nfixture')) {
+        const sha256 = createHash('sha256').update(raw).digest('hex')
+        const name = `tt-hub-26-${sha256.slice(0, 12)}.pdf`
+        return {
+            raw,
+            binding: { name, sha256, bytes: raw.length },
+            file: { type: 'file', mime: 'application/pdf', name, data: 'data:application/pdf;base64,' + raw.toString('base64') }
+        }
+    }
+    const { raw, binding, file } = fixture()
+    const config = { ttBoundSourceUploads: true, ttReadingPdf: binding }
+    const image = { type: 'file', name: 'page-2.jpeg', mime: 'image/jpeg', data: 'data:image/jpeg;base64,/9j/' }
+    function read(uploads: (typeof readingUpload)[], overrideConfig: { ttBoundSourceUploads?: unknown; ttReadingPdf?: unknown } = config) {
+        const input = { uploads, overrideConfig }
+        return getTobyBoundReadingPdf(input, getTobyBoundSourceUpload(input))
+    }
+    it('preserves legacy, unflagged and ordinary uploads and routes a bound PDF in any position', () => {
+        expect(read([file], {})).toBeUndefined()
+        expect(read([readingUpload, image], { ttBoundSourceUploads: true })).toBeUndefined()
+        for (const uploads of [
+            [file, image, readingUpload],
+            [readingUpload, file, image],
+            [image, readingUpload, file]
+        ]) {
+            expect(read(uploads)?.bytes).toEqual(raw)
+        }
+    })
+    it.each([
+        {},
+        null,
+        [],
+        { ...binding, bytes: raw.length + 1 },
+        { ...binding, bytes: '16' },
+        { ...binding, url: 'https://invalid.example' },
+        { ...binding, sha256: binding.sha256.toUpperCase() },
+        { ...binding, sha256: binding.sha256.slice(0, 12) + 'b'.repeat(52) },
+        { ...binding, name: 'other.pdf' }
+    ])('rejects invalid descriptor %#', (ttReadingPdf) => {
+        expect(() => read([file, readingUpload], { ...config, ttReadingPdf })).toThrow()
+    })
+    it('requires the reader route, one unique PDF, trusted control flag and canonical bytes', () => {
+        for (const uploads of [
+            [file, upload],
+            [file],
+            [readingUpload],
+            [file, file, readingUpload],
+            [file, readingUpload, image, image],
+            [file, readingUpload, { ...file, name: 'other.pdf' }],
+            [readingUpload, { ...file, type: 'file:full' }],
+            [readingUpload, { ...file, mime: 'text/plain' }],
+            [readingUpload, { ...file, data: file.data + '!' }],
+            [readingUpload, { ...file, data: file.data.replace('JVBE', 'AVBE') }],
+            [file, readingUpload, ...[1, 2, 3, 4].map((n) => ({ ...image, name: n + '.jpg' }))]
+        ]) {
+            expect(() => read(uploads)).toThrow()
+        }
+        for (const overrideConfig of [{ ttBoundSourceUploads: true }, { ...config, ttBoundSourceUploads: 'true' }]) {
+            expect(() => read([file, readingUpload], overrideConfig)).toThrow()
+        }
+        for (const bad of [fixture(Buffer.from('wrong header')), fixture(Buffer.alloc(5 * 1024 * 1024 + 1, '%PDF-'))]) {
+            expect(() => read([bad.file, readingUpload], { ...config, ttReadingPdf: bad.binding })).toThrow()
+        }
+        const max = fixture(Buffer.alloc(5 * 1024 * 1024, '%PDF-'))
+        expect(read([max.file, readingUpload], { ...config, ttReadingPdf: max.binding })?.bytes.length).toBe(5 * 1024 * 1024)
+    })
+    const runtime = { orgId: 'org', chatflowid: 'maths', chatId: 'provider', updateUsage: jest.fn() }
+    const page = { pageContent: 'Reflect across the y-axis.', metadata: { loc: { pageNumber: 1 }, pdf: { totalPages: 1 } } }
+    it('requires a legible reading on each page and native storage of the exact PDF', async () => {
+        const pdf = read([file, readingUpload])!
+        for (const docs of [[], [{ ...page, pageContent: '  ' }], [{ ...page, metadata: { ...page.metadata, pdf: { totalPages: 2 } } }]]) {
+            jest.mocked(loadPdf).mockResolvedValueOnce(docs)
+            await expect(prepareTobyBoundReadingPdf(pdf, runtime)).rejects.toThrow()
+        }
+        expect(runtime.updateUsage).not.toHaveBeenCalled()
+        jest.mocked(loadPdf).mockResolvedValue([page])
+        jest.mocked(addArrayFilesToStorage).mockImplementation(async (_mime, data, name, names) => {
+            names.push(name)
+            return { path: name, totalSize: data.length }
+        })
+        jest.mocked(getFileFromStorage).mockResolvedValueOnce(raw).mockResolvedValueOnce(Buffer.from('changed'))
+        const prepared = await prepareTobyBoundReadingPdf(pdf, runtime)
+        expect(prepared.upload).toEqual({ name: `tt-hub-26-${binding.sha256}.pdf`, type: 'stored-file:full', mime: 'application/pdf' })
+        expect(getFileFromStorage).toHaveBeenCalledWith(prepared.upload.name, 'org', 'maths', 'provider')
+        expect(prepared.content).toEqual(`<doc name='${file.name}'>Page 1\n${page.pageContent}</doc>\n\n`)
+        await expect(prepareTobyBoundReadingPdf(pdf, runtime)).rejects.toThrow('Bound PDF readback changed')
+    })
+})
 
 describe('server-bound UTF-8 source attachment contract', () => {
     it.each([undefined, false, 'true', '1', 1, null, {}, []])('keeps legacy full-file processing for non-boolean opt-in %p', (flag) => {
